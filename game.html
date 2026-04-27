@@ -1,0 +1,3019 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Block Blast AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --surface2: #1c1c27;
+    --border: #2a2a3a;
+    --accent: #7c6af7;
+    --accent2: #f76a8a;
+    --accent3: #6af7c8;
+    --text: #e8e8f0;
+    --muted: #6a6a8a;
+    --cell: #1a1a26;
+    --grid-line: #22222f;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    top: -40%;
+    left: -20%;
+    width: 60%;
+    height: 60%;
+    background: radial-gradient(ellipse, rgba(124,106,247,0.07) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    margin-bottom: 4px;
+    background: linear-gradient(90deg, var(--accent), var(--accent3));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    position: relative;
+    z-index: 1;
+  }
+  .subtitle {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 24px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .layout {
+    display: flex;
+    gap: 18px;
+    align-items: flex-start;
+    position: relative;
+    z-index: 1;
+    justify-content: center;
+    width: min(98vw, 1900px);
+  }
+
+  /* BOARD */
+  .board-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    width: 360px;
+  }
+  #board-canvas {
+    display: block;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    image-rendering: pixelated;
+  }
+
+  .left-panel,
+  .right-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .left-panel { width: 290px; flex: 0 0 290px; }
+  .right-panel {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 640px;
+    max-width: none;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .card-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .counter-val {
+    font-family: 'Space Mono', monospace;
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--accent3);
+  }
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--muted);
+    padding: 3px 0;
+  }
+  .stat-row span:last-child {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  /* PIECES */
+  .selection-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .selected-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .selected-piece {
+    background: rgba(124,106,247,0.18);
+    border: 1px solid #5a49cd;
+    border-radius: 9px;
+    min-height: 68px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .selected-piece canvas { display: block; }
+  .remove-piece {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 18px;
+    height: 18px;
+    min-height: 18px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: #2c2c3e;
+    color: #ff8ea2;
+    padding: 0;
+    line-height: 1;
+    font-size: 12px;
+  }
+  .remove-piece:disabled {
+    opacity: 0.25;
+    cursor: default;
+  }
+  .piece-gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+  }
+  .piece-group {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+  }
+  .piece-group-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .piece-group-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .piece-choice {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #222236;
+    min-height: 62px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 8px;
+  }
+  .piece-choice:hover { border-color: var(--accent); }
+  .piece-choice canvas { display: block; }
+  .tip {
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.5;
+  }
+
+  /* AI LOG */
+  .log-box {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    line-height: 1.7;
+    max-height: 100px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .log-line { color: var(--accent3); }
+  .log-line.info { color: var(--muted); }
+
+  /* CONTROLS */
+  .controls {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .controls + .controls {
+    margin-top: 8px;
+  }
+  button {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 8px 14px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text);
+    cursor: pointer;
+    letter-spacing: 0.5px;
+    transition: all 0.15s;
+  }
+  button:hover { background: var(--border); }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.primary:hover { opacity: 0.85; }
+  button:disabled { opacity: 0.4; cursor: default; }
+  .piece-choice {
+    padding: 4px;
+    letter-spacing: 0;
+    font-size: 0;
+  }
+  .style-select {
+    width: 100%;
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 8px 9px;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1px;
+  }
+  .style-help {
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.5;
+    margin-top: 8px;
+  }
+
+  .speed-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  input[type=range] {
+    flex: 1;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  /* HEURISTIC BARS */
+  .hbar-wrap { display: flex; flex-direction: column; gap: 6px; }
+  .hbar-row { display: flex; align-items: center; gap: 8px; font-size: 11px; }
+  .hbar-label { width: 72px; color: var(--muted); font-size: 10px; }
+  .hbar-track { flex: 1; height: 5px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+  .hbar-fill { height: 100%; border-radius: 3px; transition: width 0.4s ease; }
+  .hbar-val { width: 30px; text-align: right; font-family: 'Space Mono', monospace; font-size: 9px; color: var(--muted); }
+
+  .game-over-overlay {
+    position: fixed; inset: 0;
+    background: rgba(10,10,15,0.85);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100;
+    backdrop-filter: blur(4px);
+    display: none;
+  }
+  .game-over-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 36px 48px;
+    text-align: center;
+  }
+  .game-over-box h2 {
+    font-family: 'Space Mono', monospace;
+    font-size: 24px;
+    color: var(--accent2);
+    margin-bottom: 8px;
+  }
+  .game-over-box p { color: var(--muted); margin-bottom: 20px; font-size: 14px; }
+  .final-score {
+    font-family: 'Space Mono', monospace;
+    font-size: 42px;
+    font-weight: 700;
+    color: var(--accent3);
+    margin-bottom: 20px;
+  }
+  @media (max-width: 1300px) {
+    .layout { flex-wrap: wrap; }
+    .right-panel {
+      width: 100%;
+      min-width: 0;
+      flex: 1 1 100%;
+    }
+    .piece-gallery { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+  }
+</style>
+</head>
+<body>
+
+<h1>BLOCK BLAST AI</h1>
+<p class="subtitle">heuristic search agent — watch it think</p>
+
+<div class="layout">
+  <div class="left-panel">
+    <div class="card">
+      <div class="card-label">Moves</div>
+      <div class="counter-val" id="moves-display">0 moves made</div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Stats</div>
+      <div class="stat-row"><span>Lines cleared</span><span id="stat-lines">0</span></div>
+      <div class="stat-row"><span>Pieces placed</span><span id="stat-pieces">0</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">AI Thinking</div>
+      <div class="stat-row"><span>Status</span><span id="ai-thinking-indicator">Idle</span></div>
+      <div class="stat-row"><span>Think time</span><span id="ai-think-ms">--</span></div>
+      <div class="stat-row"><span>Dead-end risk</span><span id="ai-dead-risk">--</span></div>
+      <div class="stat-row"><span>Confidence</span><span id="ai-confidence">--</span></div>
+      <div class="stat-row"><span>Board health</span><span id="ai-board-health">--</span></div>
+      <div class="stat-row"><span>Combo intent</span><span id="ai-combo-intent">0 (--)</span></div>
+      <div class="stat-row"><span>States analyzed</span><span id="ai-states">0</span></div>
+      <div class="stat-row"><span>Branches kept</span><span id="ai-branches">0</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">AI Heuristics</div>
+      <div class="hbar-wrap" id="hbars">
+        <div class="hbar-row">
+          <div class="hbar-label">Lines</div>
+          <div class="hbar-track"><div class="hbar-fill" id="h-lines" style="width:0%;background:#6af7c8"></div></div>
+          <div class="hbar-val" id="hv-lines">0</div>
+        </div>
+        <div class="hbar-row">
+          <div class="hbar-label">Holes</div>
+          <div class="hbar-track"><div class="hbar-fill" id="h-holes" style="width:0%;background:#f76a8a"></div></div>
+          <div class="hbar-val" id="hv-holes">0</div>
+        </div>
+        <div class="hbar-row">
+          <div class="hbar-label">Height</div>
+          <div class="hbar-track"><div class="hbar-fill" id="h-height" style="width:0%;background:#f7a66a"></div></div>
+          <div class="hbar-val" id="hv-height">0</div>
+        </div>
+        <div class="hbar-row">
+          <div class="hbar-label">Bumpy</div>
+          <div class="hbar-track"><div class="hbar-fill" id="h-bump" style="width:0%;background:#c86af7"></div></div>
+          <div class="hbar-val" id="hv-bump">0</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">AI Log</div>
+      <div class="log-box" id="log-box"></div>
+    </div>
+    <div class="card">
+      <div class="card-label">AI Play Style</div>
+      <select id="ai-algorithm" class="style-select" style="margin-bottom:8px;">
+        <option value="v1">Algorithm v1 (source)</option>
+        <option value="v2">Algorithm v2 (current)</option>
+      </select>
+      <select id="ai-style" class="style-select">
+        <option value="guaranteed">Guaranteed (safer, survive longer)</option>
+        <option value="greedy">Greedy (aggressive clear hunting)</option>
+      </select>
+      <p class="style-help" id="style-help">
+        Guaranteed mode values stable boards and tries harder to place all selected pieces.
+      </p>
+    </div>
+  </div>
+
+  <div class="board-wrap">
+    <canvas id="board-canvas" width="336" height="336"></canvas>
+    <div class="controls">
+      <button class="primary" id="btn-step">AI PLACE 1</button>
+      <button id="btn-run-batch">AI PLACE 3</button>
+      <button id="btn-suggest">SUGGEST MOVE</button>
+      <button id="btn-undo">UNDO</button>
+      <button id="btn-redo">REDO</button>
+      <button id="btn-reset">RESET</button>
+    </div>
+    <div class="controls">
+      <button id="btn-clear-board">CLEAR BOARD</button>
+    </div>
+    <div class="card" style="width:100%;">
+      <div class="card-label">Selected Pieces</div>
+      <div class="selection-head">
+        <span id="selection-status">0 / 3 selected</span>
+        <span>click any 3 pieces, order does not matter</span>
+      </div>
+      <div class="selected-row">
+        <div class="selected-piece"><button class="remove-piece" id="remove-0" title="Unselect">X</button><canvas width="84" height="52" id="sp-0"></canvas></div>
+        <div class="selected-piece"><button class="remove-piece" id="remove-1" title="Unselect">X</button><canvas width="84" height="52" id="sp-1"></canvas></div>
+        <div class="selected-piece"><button class="remove-piece" id="remove-2" title="Unselect">X</button><canvas width="84" height="52" id="sp-2"></canvas></div>
+      </div>
+    </div>
+    <p class="tip">Right-click a board cell to toggle it on/off for sandbox setup.</p>
+  </div>
+
+  <div class="right-panel">
+    <div class="card">
+      <div class="card-label">Piece Categories</div>
+      <div id="piece-editor" class="piece-gallery"></div>
+    </div>
+  </div>
+</div>
+
+<div class="game-over-overlay" id="game-over">
+  <div class="game-over-box">
+    <h2>NO MOVES LEFT</h2>
+    <p>The current selected pieces cannot be placed.</p>
+    <div class="final-score" id="final-score">0</div>
+    <button id="btn-close-popup">CLOSE</button>
+  </div>
+</div>
+
+<script>
+const ROWS = 8, COLS = 8;
+const CELL = 40, GAP = 2;
+const CANVAS_SIZE = COLS * CELL + (COLS + 1) * GAP;
+const STEP_DELAY_MS = 180;
+const BATCH_DELAY_MS = 260;
+const SANDBOX_COLOR = '#3a3a55';
+const HYBRID_MOVE_CANDIDATES = 14;
+const HYBRID_BEAM_WIDTH = 24;
+const HYBRID_ROLLOUT_DEPTH = 2;
+const AI_THINKING_PRESET = {
+  // Maxed out search knobs with a hard per-plan cap.
+  moveMul: 1,
+  beamMul: 1,
+  rolloutOffset: 0,
+  maxMoves: null,
+  maxBeam: null,
+  noEscalation: false,
+  timeBudgetMs: 500,
+  label: 'Max',
+};
+
+const BIT_ROWS = 8;
+const BIT_COLS = 8;
+const BIT_SIZE = BIT_ROWS * BIT_COLS;
+const FULL_MASK_64 = (1n << BigInt(BIT_SIZE)) - 1n;
+const ROW_MASKS = Array.from({ length: BIT_ROWS }, (_, r) => {
+  let m = 0n;
+  for (let c = 0; c < BIT_COLS; c++) m |= 1n << BigInt(r * BIT_COLS + c);
+  return m;
+});
+const COL_MASKS = Array.from({ length: BIT_COLS }, (_, c) => {
+  let m = 0n;
+  for (let r = 0; r < BIT_ROWS; r++) m |= 1n << BigInt(r * BIT_COLS + c);
+  return m;
+});
+
+function boardToBitboard(b) {
+  let occ = 0n;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (b[r][c] !== null) occ |= 1n << BigInt(r * COLS + c);
+    }
+  }
+  return occ;
+}
+
+function bitGet(occ, r, c) {
+  return ((occ >> BigInt(r * COLS + c)) & 1n) === 1n;
+}
+
+function bitCountOnes(x) {
+  let v = x & FULL_MASK_64;
+  let count = 0;
+  while (v) { v &= (v - 1n); count++; }
+  return count;
+}
+
+function countHolesBit(occ) {
+  let holes = 0;
+  for (let c = 0; c < COLS; c++) {
+    let blocked = false;
+    for (let r = 0; r < ROWS; r++) {
+      if (bitGet(occ, r, c)) blocked = true;
+      else if (blocked) holes++;
+    }
+  }
+  return holes;
+}
+
+function colHeightsBit(occ) {
+  const heights = Array(COLS).fill(0);
+  for (let c = 0; c < COLS; c++) {
+    for (let r = 0; r < ROWS; r++) {
+      if (bitGet(occ, r, c)) {
+        heights[c] = ROWS - r;
+        break;
+      }
+    }
+  }
+  return heights;
+}
+
+function clearLinesBit(occ) {
+  let fullRows = 0;
+  let fullCols = 0;
+  for (let r = 0; r < ROWS; r++) {
+    const m = ROW_MASKS[r];
+    if ((occ & m) === m) fullRows |= (1 << r);
+  }
+  for (let c = 0; c < COLS; c++) {
+    const m = COL_MASKS[c];
+    if ((occ & m) === m) fullCols |= (1 << c);
+  }
+  let cleared = 0;
+  let nocc = occ;
+  if (fullRows) {
+    for (let r = 0; r < ROWS; r++) if (fullRows & (1 << r)) { nocc &= ~ROW_MASKS[r]; cleared++; }
+  }
+  if (fullCols) {
+    for (let c = 0; c < COLS; c++) if (fullCols & (1 << c)) { nocc &= ~COL_MASKS[c]; cleared++; }
+  }
+  return { occ: nocc, cleared };
+}
+const AI_STYLE_CONFIG = {
+  guaranteed: {
+    displayName: 'Guaranteed',
+    moveCandidates: HYBRID_MOVE_CANDIDATES,
+    beamWidth: HYBRID_BEAM_WIDTH,
+    rolloutDepth: HYBRID_ROLLOUT_DEPTH,
+    missingPiecePenalty: 1500,
+    boardWeights: {
+      linesFactor: 150,
+      holes: 95,
+      maxHeight: 24,
+      bump: 15,
+    },
+    terminalWeights: {
+      linesFactor: 200,
+      mobility: 30,
+      holes: 145,
+      maxHeight: 34,
+      bump: 22,
+      entropy: 0.85,
+      deadPenalty: 1.25,
+    },
+    rollout: {
+      lineBonus: 100,
+      moveScoreFactor: 0.11,
+    },
+    preferPlacedCount: true,
+    combo: {
+      chaseWeight: 90,
+      preserveWeight: 420,
+      dropPenalty: 260,
+    },
+    description: 'Guaranteed mode values stable boards and tries harder to place all selected pieces.',
+  },
+  greedy: {
+    displayName: 'Greedy',
+    moveCandidates: 20,
+    beamWidth: 16,
+    rolloutDepth: 1,
+    missingPiecePenalty: 900,
+    boardWeights: {
+      linesFactor: 240,
+      holes: 55,
+      maxHeight: 13,
+      bump: 8,
+    },
+    terminalWeights: {
+      linesFactor: 280,
+      mobility: 16,
+      holes: 78,
+      maxHeight: 18,
+      bump: 10,
+      entropy: 0.35,
+      deadPenalty: 0.65,
+    },
+    rollout: {
+      lineBonus: 150,
+      moveScoreFactor: 0.2,
+    },
+    preferPlacedCount: false,
+    combo: {
+      chaseWeight: 210,
+      preserveWeight: 1050,
+      dropPenalty: 780,
+    },
+    description: 'Greedy mode pushes immediate clears and high-value tactical shots.',
+  },
+};
+
+const PIECE_BASES = [
+  { name: '1x1', cells: [[0,0]], color: '#7c6af7' },
+  { name: '1x2', cells: [[0,0],[0,1]], color: '#6af7c8' },
+  { name: '1x3', cells: [[0,0],[0,1],[0,2]], color: '#f76a8a' },
+  { name: '1x4', cells: [[0,0],[0,1],[0,2],[0,3]], color: '#f7c86a' },
+  { name: '1x5', cells: [[0,0],[0,1],[0,2],[0,3],[0,4]], color: '#f7e06a' },
+  { name: 'diag2', cells: [[0,0],[1,1]], color: '#9ad8ff' },
+  { name: 'diag3', cells: [[0,0],[1,1],[2,2]], color: '#7cc2ff' },
+  { name: '2x2', cells: [[0,0],[0,1],[1,0],[1,1]], color: '#7c6af7' },
+  { name: 'L3x3', cells: [[0,0],[1,0],[2,0],[2,1],[2,2]], color: '#f0a66a' },
+  { name: 'L', cells: [[0,0],[1,0],[2,0],[2,1]], color: '#f7a66a' },
+  { name: 'J', cells: [[0,1],[1,1],[2,0],[2,1]], color: '#6ab4f7' },
+  { name: 'T', cells: [[0,0],[0,1],[0,2],[1,1]], color: '#c86af7' },
+  { name: 'S', cells: [[0,1],[0,2],[1,0],[1,1]], color: '#6af7c8' },
+  { name: 'Z', cells: [[0,0],[0,1],[1,1],[1,2]], color: '#f76a8a' },
+  { name: '3x3', cells: [[0,0],[0,1],[0,2],[1,0],[1,1],[1,2],[2,0],[2,1],[2,2]], color: '#f7c86a' },
+  { name: '2x3', cells: [[0,0],[0,1],[1,0],[1,1],[2,0],[2,1]], color: '#7c6af7' },
+  { name: 'corner', cells: [[0,0],[1,0],[1,1]], color: '#f7a66a' },
+];
+
+let PIECE_VARIANTS = [];
+let PIECE_BY_ID = new Map();
+let PIECE_BIT_VARIANTS = [];
+
+let board, linesCleared, movesCount, piecesPlaced;
+let currentPieces, animTimer, highlightMove;
+let statsHoles = 0, statsHeight = 0, statsBump = 0, statsLines = 0;
+let batchPlacing = false;
+let selectedPieceIds = [null, null, null];
+let comboStreak = 0;
+let currentTurnClearedAny = false;
+let historyStack = [];
+let redoStack = [];
+const HISTORY_LIMIT = 200;
+let currentAlgorithmVersion = 'v2';
+let currentPlayStyle = 'guaranteed';
+let stageAwareEnabled = true;
+let aiThinking = false;
+let plannerWorker = null;
+let plannerReqId = 0;
+let previewThinking = false;
+let previewTimer = null;
+let latestPreviewReqId = 0;
+let statsRefreshTimer = null;
+let latestStatsReqId = 0;
+const AUTO_SUGGEST_PREVIEW = false;
+const WORKER_PLAN_TIMEOUT_MS = 1800;
+
+function refreshActionButtons() {
+  const btnStep = document.getElementById('btn-step');
+  const btnSuggest = document.getElementById('btn-suggest');
+  const btnRunBatch = document.getElementById('btn-run-batch');
+  if (btnStep) btnStep.disabled = aiThinking || batchPlacing;
+  if (btnSuggest) btnSuggest.disabled = aiThinking || batchPlacing;
+  // If batch is running, keep STOP clickable.
+  if (btnRunBatch) btnRunBatch.disabled = aiThinking && !batchPlacing;
+}
+
+function stopBatchPlacing() {
+  batchPlacing = false;
+  clearInterval(animTimer);
+  const btn = document.getElementById('btn-run-batch');
+  if (btn) btn.textContent = 'AI PLACE 3';
+  refreshActionButtons();
+}
+
+function startBatchPlacing() {
+  batchPlacing = true;
+  const btn = document.getElementById('btn-run-batch');
+  if (btn) btn.textContent = 'STOP';
+  refreshActionButtons();
+}
+
+function setAiThinking(next) {
+  aiThinking = !!next;
+  const indicator = document.getElementById('ai-thinking-indicator');
+  if (indicator) {
+    indicator.textContent = aiThinking ? 'Thinking…' : 'Idle';
+    indicator.style.color = aiThinking ? 'var(--accent2)' : 'var(--text)';
+  }
+  refreshActionButtons();
+}
+
+function setPreviewThinking(next) {
+  if (!AUTO_SUGGEST_PREVIEW) {
+    previewThinking = false;
+    return;
+  }
+  previewThinking = !!next;
+  if (aiThinking) return; // AI action has priority
+  const indicator = document.getElementById('ai-thinking-indicator');
+  if (indicator) {
+    indicator.textContent = previewThinking ? 'Preview…' : 'Idle';
+    indicator.style.color = previewThinking ? 'var(--muted)' : 'var(--text)';
+  }
+}
+
+function schedulePreview() {
+  if (!AUTO_SUGGEST_PREVIEW) return;
+  if (batchPlacing) return;
+  if (currentAlgorithmVersion !== 'v2') return;
+  // Do not auto-suggest when all three are selected.
+  // In that case, only the explicit "SUGGEST MOVE" button should show highlight.
+  if (isSelectionComplete()) {
+    // Invalidate any in-flight preview response so stale worker replies are ignored.
+    latestPreviewReqId = ++plannerReqId;
+    setPreviewThinking(false);
+    highlightMove = null;
+    drawBoard();
+    return;
+  }
+  if (!hasAnySelectedPiece()) {
+    if (!aiThinking) {
+      highlightMove = null;
+      drawBoard();
+      setPreviewThinking(false);
+    }
+    return;
+  }
+  if (previewTimer) clearTimeout(previewTimer);
+  previewTimer = setTimeout(() => {
+    updatePreviewSuggestion();
+  }, 140);
+}
+
+function updatePreviewSuggestion() {
+  if (!AUTO_SUGGEST_PREVIEW) return;
+  if (!plannerWorker) return;
+  if (aiThinking) return;
+  if (batchPlacing) return;
+  if (currentAlgorithmVersion !== 'v2') return;
+  if (!hasAnySelectedPiece()) return;
+  setPreviewThinking(true);
+  const styleCfg = getEffectiveStyleConfig(board);
+  const thinkingPreset = getThinkingPreset();
+  const occ = boardToBitboard(board).toString();
+  const pieces = currentPieces.map((p) => (p ? p.id : null));
+  const reqId = ++plannerReqId;
+  latestPreviewReqId = reqId;
+
+  const onMsg = (ev) => {
+    const data = ev.data;
+    if (!data || data.type !== 'planResult' || data.reqId !== reqId) return;
+    plannerWorker.removeEventListener('message', onMsg);
+    if (reqId !== latestPreviewReqId) return;
+    // If selection became complete while this preview was computing, do not show highlight.
+    if (isSelectionComplete()) {
+      setPreviewThinking(false);
+      highlightMove = null;
+      drawBoard();
+      return;
+    }
+    setPreviewThinking(false);
+    if (data.diag) {
+      lastPlanDiagnostics = {
+        ...lastPlanDiagnostics,
+        deadEndRiskPct: data.diag.deadEndRiskPct ?? lastPlanDiagnostics.deadEndRiskPct,
+        confidencePct: data.diag.confidencePct ?? lastPlanDiagnostics.confidencePct,
+        boardHealthPct: data.diag.boardHealthPct ?? lastPlanDiagnostics.boardHealthPct,
+        statesAnalyzed: data.diag.statesAnalyzed ?? lastPlanDiagnostics.statesAnalyzed,
+        branchesKept: data.diag.branchesKept ?? lastPlanDiagnostics.branchesKept,
+        thinkTimeMs: data.diag.thinkTimeMs ?? lastPlanDiagnostics.thinkTimeMs,
+        searchDepthMode: data.diag.searchDepthMode ?? lastPlanDiagnostics.searchDepthMode,
+        comboIntent: data.diag.comboIntent ?? lastPlanDiagnostics.comboIntent,
+      };
+      updateUI();
+    }
+    if (data.error || !data.step) {
+      highlightMove = null;
+      drawBoard();
+      return;
+    }
+    const piece = pieceById(data.step.pieceId);
+    highlightMove = { cells: piece.cells, row: data.step.row, col: data.step.col, color: piece.color };
+    drawBoard();
+  };
+
+  plannerWorker.addEventListener('message', onMsg);
+  plannerWorker.postMessage({
+    type: 'planV2',
+    reqId,
+    occ,
+    pieces,
+    styleCfg,
+    thinkingPreset,
+    timeLimitMs: thinkingPreset.timeBudgetMs,
+    comboStreak,
+    currentTurnClearedAny,
+  });
+}
+
+function scheduleManualStatsRefresh() {
+  if (statsRefreshTimer) clearTimeout(statsRefreshTimer);
+  statsRefreshTimer = setTimeout(() => {
+    refreshLeftPanelStatsFromWorker();
+  }, 90);
+}
+
+function refreshLeftPanelStatsFromWorker() {
+  if (!plannerWorker || currentAlgorithmVersion !== 'v2' || batchPlacing || aiThinking) return;
+  // If no selected pieces, keep diagnostics as neutral.
+  if (!hasAnySelectedPiece()) {
+    lastPlanDiagnostics.deadEndRiskPct = null;
+    lastPlanDiagnostics.confidencePct = null;
+    lastPlanDiagnostics.statesAnalyzed = 0;
+    lastPlanDiagnostics.branchesKept = 0;
+    lastPlanDiagnostics.thinkTimeMs = null;
+    lastPlanDiagnostics.comboIntent = '--';
+    updateUI();
+    return;
+  }
+
+  const styleCfg = getEffectiveStyleConfig(board);
+  const thinkingPreset = getThinkingPreset();
+  const occ = boardToBitboard(board).toString();
+  const pieces = currentPieces.map((p) => (p ? p.id : null));
+  const reqId = ++plannerReqId;
+  latestStatsReqId = reqId;
+
+  const onMsg = (ev) => {
+    const data = ev.data;
+    if (!data || data.type !== 'planResult' || data.reqId !== reqId) return;
+    plannerWorker.removeEventListener('message', onMsg);
+    if (reqId !== latestStatsReqId) return;
+    if (!data.diag) return;
+    lastPlanDiagnostics = {
+      ...lastPlanDiagnostics,
+      deadEndRiskPct: data.diag.deadEndRiskPct ?? lastPlanDiagnostics.deadEndRiskPct,
+      confidencePct: data.diag.confidencePct ?? lastPlanDiagnostics.confidencePct,
+      boardHealthPct: data.diag.boardHealthPct ?? lastPlanDiagnostics.boardHealthPct,
+      statesAnalyzed: data.diag.statesAnalyzed ?? lastPlanDiagnostics.statesAnalyzed,
+      branchesKept: data.diag.branchesKept ?? lastPlanDiagnostics.branchesKept,
+      thinkTimeMs: data.diag.thinkTimeMs ?? lastPlanDiagnostics.thinkTimeMs,
+      comboIntent: data.diag.comboIntent ?? lastPlanDiagnostics.comboIntent,
+    };
+    updateUI();
+  };
+  plannerWorker.addEventListener('message', onMsg);
+  plannerWorker.postMessage({
+    type: 'planV2',
+    reqId,
+    occ,
+    pieces,
+    styleCfg,
+    thinkingPreset,
+    timeLimitMs: Math.min(220, thinkingPreset.timeBudgetMs || 220),
+    comboStreak,
+    currentTurnClearedAny,
+  });
+}
+let lastPlanDiagnostics = {
+  deadEndRiskPct: null,
+  confidencePct: null,
+  boardHealthPct: null,
+  statesAnalyzed: 0,
+  branchesKept: 0,
+  thinkTimeMs: null,
+  searchDepthMode: 'normal',
+  comboIntent: '--',
+};
+
+const canvas = document.getElementById('board-canvas');
+canvas.width = canvas.height = CANVAS_SIZE;
+const ctx = canvas.getContext('2d');
+
+function normalizeCells(cells) {
+  const minR = Math.min(...cells.map((v) => v[0]));
+  const minC = Math.min(...cells.map((v) => v[1]));
+  return cells.map(([r, c]) => [r - minR, c - minC]).sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
+}
+
+function rotate90(cells) {
+  const rotated = cells.map(([r, c]) => [c, -r]);
+  return normalizeCells(rotated);
+}
+
+function cellsKey(cells) {
+  return cells.map(([r, c]) => `${r},${c}`).join(';');
+}
+
+function generatePieceVariants() {
+  const result = [];
+  for (const base of PIECE_BASES) {
+    const seen = new Set();
+    let cur = normalizeCells(base.cells);
+    for (let rot = 0; rot < 4; rot++) {
+      const key = cellsKey(cur);
+      if (!seen.has(key)) {
+        seen.add(key);
+        result.push({
+          id: `${base.name}__r${rot}`,
+          baseName: base.name,
+          rot,
+          color: base.color,
+          cells: cur.map(([r, c]) => [r, c]),
+          label: `${base.name} r${rot * 90}`,
+        });
+      }
+      cur = rotate90(cur);
+    }
+  }
+  PIECE_VARIANTS = result;
+  PIECE_BY_ID = new Map(result.map((p) => [p.id, p]));
+  PIECE_BIT_VARIANTS = result.map((p) => {
+    const rs = p.cells.map((v) => v[0]);
+    const cs = p.cells.map((v) => v[1]);
+    const maxR = Math.max(...rs);
+    const maxC = Math.max(...cs);
+    let mask = 0n;
+    for (const [r, c] of p.cells) mask |= 1n << BigInt(r * COLS + c);
+    const n = p.cells.length;
+    // Approximate Block Blast distribution: smaller pieces are more frequent.
+    // This is a heuristic weighting (not official), but matches typical gameplay feel well.
+    let weight = 1 / Math.pow(n, 1.35);
+    if (p.baseName === '1x1') weight *= 1.9;
+    if (p.baseName === 'corner') weight *= 1.25;
+    if (p.baseName === '2x2') weight *= 1.15;
+    if (p.baseName === '3x3') weight *= 0.35;
+    return { id: p.id, mask, maxR, maxC, weight, cells: p.cells, color: p.color, label: p.label };
+  });
+}
+
+function clonePiece(piece) {
+  if (!piece) return null;
+  return { ...piece, cells: piece.cells.map(([r, c]) => [r, c]) };
+}
+
+function pieceById(id) {
+  const def = PIECE_BY_ID.get(id) || PIECE_VARIANTS[0];
+  return clonePiece(def);
+}
+
+function emptyPieces() { return [null, null, null]; }
+
+function isSelectionComplete() {
+  return currentPieces.every((p) => p !== null);
+}
+
+function hasAnySelectedPiece() {
+  return currentPieces.some((p) => p !== null);
+}
+
+function updateSelectionStatus() {
+  const count = selectedPieceIds.filter(Boolean).length;
+  document.getElementById('selection-status').textContent = `${count} / 3 selected`;
+  for (let i = 0; i < 3; i++) {
+    const btn = document.getElementById(`remove-${i}`);
+    if (btn) btn.disabled = selectedPieceIds[i] === null;
+  }
+}
+
+function compactSelection() {
+  const kept = selectedPieceIds.filter(Boolean);
+  while (kept.length < 3) kept.push(null);
+  selectedPieceIds = kept;
+  currentPieces = selectedPieceIds.map((id) => (id ? pieceById(id) : null));
+}
+
+function resetSelectionState() {
+  selectedPieceIds = [null, null, null];
+  currentPieces = emptyPieces();
+  currentTurnClearedAny = false;
+  updateSelectionStatus();
+  drawPieces();
+  schedulePreview();
+}
+
+function resetGame() {
+  boardFeatureCache.clear();
+  boardAdvancedFeatureCache.clear();
+  board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+  linesCleared = 0;
+  movesCount = 0;
+  piecesPlaced = 0;
+  comboStreak = 0;
+  currentTurnClearedAny = false;
+  statsLines = 0;
+  statsHoles = 0;
+  statsHeight = 0;
+  statsBump = 0;
+  highlightMove = null;
+  stopBatchPlacing();
+  document.getElementById('game-over').style.display = 'none';
+  historyStack = [];
+  redoStack = [];
+  lastPlanDiagnostics = {
+    deadEndRiskPct: null,
+    confidencePct: null,
+    boardHealthPct: boardHealthPercent(board),
+    statesAnalyzed: 0,
+    branchesKept: 0,
+    searchDepthMode: 'normal',
+    comboIntent: '--',
+  };
+  updateHistoryButtons();
+  resetSelectionState();
+  updateUI();
+  updateHeuristics();
+  drawBoard();
+  setAiThinking(false);
+  log('Game reset. Sandbox ready.', 'info');
+}
+
+function makeSnapshot() {
+  return {
+    board: board.map((row) => [...row]),
+    linesCleared,
+    movesCount,
+    piecesPlaced,
+    statsHoles,
+    statsHeight,
+    statsBump,
+    statsLines,
+    comboStreak,
+    currentTurnClearedAny,
+    selectedPieceIds: [...selectedPieceIds],
+    currentPieces: currentPieces.map((p) => (p ? clonePiece(p) : null)),
+  };
+}
+
+function pushHistory() {
+  historyStack.push(makeSnapshot());
+  if (historyStack.length > HISTORY_LIMIT) historyStack.shift();
+  redoStack = [];
+  updateHistoryButtons();
+}
+
+function restoreSnapshot(snap) {
+  board = snap.board.map((row) => [...row]);
+  linesCleared = snap.linesCleared;
+  movesCount = snap.movesCount;
+  piecesPlaced = snap.piecesPlaced;
+  statsHoles = snap.statsHoles;
+  statsHeight = snap.statsHeight;
+  statsBump = snap.statsBump;
+  statsLines = snap.statsLines;
+  comboStreak = snap.comboStreak || 0;
+  currentTurnClearedAny = !!snap.currentTurnClearedAny;
+  selectedPieceIds = [...snap.selectedPieceIds];
+  currentPieces = snap.currentPieces.map((p) => (p ? clonePiece(p) : null));
+  highlightMove = null;
+  document.getElementById('game-over').style.display = 'none';
+  updateSelectionStatus();
+  drawPieces();
+  drawBoard();
+  updateUI();
+  updateHeuristics();
+}
+
+function undoLastAction() {
+  if (!historyStack.length) return;
+  stopBatchPlacing();
+  redoStack.push(makeSnapshot());
+  if (redoStack.length > HISTORY_LIMIT) redoStack.shift();
+  const snap = historyStack.pop();
+  restoreSnapshot(snap);
+  updateHistoryButtons();
+  log('Undid last action.', 'info');
+}
+
+function redoLastAction() {
+  if (!redoStack.length) return;
+  stopBatchPlacing();
+  historyStack.push(makeSnapshot());
+  if (historyStack.length > HISTORY_LIMIT) historyStack.shift();
+  const snap = redoStack.pop();
+  restoreSnapshot(snap);
+  updateHistoryButtons();
+  log('Redid action.', 'info');
+}
+
+function updateHistoryButtons() {
+  const btn = document.getElementById('btn-undo');
+  const redoBtn = document.getElementById('btn-redo');
+  if (btn) btn.disabled = historyStack.length === 0;
+  if (redoBtn) redoBtn.disabled = redoStack.length === 0;
+}
+
+function canPlace(b, cells, row, col) {
+  for (const [r, c] of cells) {
+    const nr = row + r;
+    const nc = col + c;
+    if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) return false;
+    if (b[nr][nc] !== null) return false;
+  }
+  return true;
+}
+
+function applyPlace(b, cells, row, col, color) {
+  const nb = b.map((line) => [...line]);
+  for (const [r, c] of cells) nb[row + r][col + c] = color;
+  return nb;
+}
+
+function clearLines(b) {
+  const nb = b.map((line) => [...line]);
+  const fullRows = new Set();
+  const fullCols = new Set();
+
+  for (let r = 0; r < ROWS; r++) {
+    if (b[r].every((cell) => cell !== null)) fullRows.add(r);
+  }
+  for (let c = 0; c < COLS; c++) {
+    let full = true;
+    for (let r = 0; r < ROWS; r++) {
+      if (b[r][c] === null) {
+        full = false;
+        break;
+      }
+    }
+    if (full) fullCols.add(c);
+  }
+
+  for (const r of fullRows) {
+    for (let c = 0; c < COLS; c++) nb[r][c] = null;
+  }
+  for (const c of fullCols) {
+    for (let r = 0; r < ROWS; r++) nb[r][c] = null;
+  }
+  return { board: nb, cleared: fullRows.size + fullCols.size };
+}
+
+function countHoles(b) {
+  let holes = 0;
+  for (let c = 0; c < COLS; c++) {
+    let blocked = false;
+    for (let r = 0; r < ROWS; r++) {
+      if (b[r][c] !== null) blocked = true;
+      else if (blocked) holes++;
+    }
+  }
+  return holes;
+}
+
+function colHeights(b) {
+  const heights = Array(COLS).fill(0);
+  for (let c = 0; c < COLS; c++) {
+    for (let r = 0; r < ROWS; r++) {
+      if (b[r][c] !== null) {
+        heights[c] = ROWS - r;
+        break;
+      }
+    }
+  }
+  return heights;
+}
+
+function bumpiness(heights) {
+  let total = 0;
+  for (let i = 0; i < heights.length - 1; i++) total += Math.abs(heights[i] - heights[i + 1]);
+  return total;
+}
+
+function boardOccupancyKey(b) {
+  let key = '';
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) key += b[r][c] === null ? '0' : '1';
+  }
+  return key;
+}
+
+const boardFeatureCache = new Map();
+const boardAdvancedFeatureCache = new Map();
+
+function analyzeBoardFeatures(b, includeAdvanced = false) {
+  const key = boardOccupancyKey(b);
+  let base = boardFeatureCache.get(key);
+  if (!base) {
+    const holes = countHoles(b);
+    const heights = colHeights(b);
+    const maxH = Math.max(...heights);
+    const bump = bumpiness(heights);
+    base = { holes, maxH, bump };
+    boardFeatureCache.set(key, base);
+  }
+  if (!includeAdvanced) return base;
+
+  let advanced = boardAdvancedFeatureCache.get(key);
+  if (!advanced) {
+    advanced = {
+      mobility: mobilityScore(b),
+      deadPenalty: deadZonePenalty(b),
+      entropy: boardEntropy(b),
+    };
+    boardAdvancedFeatureCache.set(key, advanced);
+  }
+  return { ...base, ...advanced };
+}
+
+function getStyleConfig(styleKey = currentPlayStyle) {
+  return AI_STYLE_CONFIG[styleKey] || AI_STYLE_CONFIG.guaranteed;
+}
+
+function getThinkingPreset() {
+  return AI_THINKING_PRESET;
+}
+
+function getEffectiveStyleConfig(boardState = board) {
+  const base = getStyleConfig();
+  if (!stageAwareEnabled) return base;
+  // Stage-aware: as board gets worse, emphasize holes/height/bump more.
+  const health = boardHealthPercent(boardState);
+  const pressure = clamp01((60 - health) / 60); // 0 (healthy) -> 1 (danger)
+  const scaleNeg = 1 + 0.55 * pressure;
+  const scaleLines = 1 - 0.15 * pressure;
+  return {
+    ...base,
+    boardWeights: {
+      ...base.boardWeights,
+      linesFactor: Math.round(base.boardWeights.linesFactor * scaleLines),
+      holes: Math.round(base.boardWeights.holes * scaleNeg),
+      maxHeight: Math.round(base.boardWeights.maxHeight * scaleNeg),
+      bump: Math.round(base.boardWeights.bump * scaleNeg),
+    },
+    terminalWeights: {
+      ...base.terminalWeights,
+      linesFactor: Math.round(base.terminalWeights.linesFactor * scaleLines),
+      holes: base.terminalWeights.holes * scaleNeg,
+      maxHeight: base.terminalWeights.maxHeight * scaleNeg,
+      bump: base.terminalWeights.bump * scaleNeg,
+      deadPenalty: base.terminalWeights.deadPenalty * (1 + 0.35 * pressure),
+    },
+  };
+}
+
+function scoreBoard(b, cleared, styleCfg = getEffectiveStyleConfig(b)) {
+  const { holes, maxH, bump } = analyzeBoardFeatures(b);
+  const w = styleCfg.boardWeights;
+  const linesScore = cleared * cleared * w.linesFactor;
+  return linesScore - holes * w.holes - maxH * w.maxHeight - bump * w.bump;
+}
+
+function mobilityScore(b) {
+  let fits = 0;
+  for (const piece of PIECE_VARIANTS) {
+    outer:
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (canPlace(b, piece.cells, r, c)) {
+          fits++;
+          break outer;
+        }
+      }
+    }
+  }
+  return fits;
+}
+
+function deadZonePenalty(b) {
+  let penalty = 0;
+  const visited = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+
+  function flood(sr, sc) {
+    let size = 0;
+    const stack = [[sr, sc]];
+    visited[sr][sc] = true;
+
+    while (stack.length) {
+      const [r, c] = stack.pop();
+      size++;
+      for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nr = r + dr;
+        const nc = c + dc;
+        if (
+          nr >= 0 && nr < ROWS &&
+          nc >= 0 && nc < COLS &&
+          !visited[nr][nc] &&
+          b[nr][nc] === null
+        ) {
+          visited[nr][nc] = true;
+          stack.push([nr, nc]);
+        }
+      }
+    }
+    return size;
+  }
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (b[r][c] === null && !visited[r][c]) {
+        const size = flood(r, c);
+        if (size <= 2) penalty += 80;
+        else if (size <= 4) penalty += 30;
+      }
+    }
+  }
+  return penalty;
+}
+
+function boardEntropy(b) {
+  const heights = colHeights(b);
+  let variance = 0;
+  const avg = heights.reduce((a, x) => a + x, 0) / heights.length;
+  for (const h of heights) variance += (h - avg) ** 2;
+  return variance;
+}
+
+function scoreTerminalBoard(b, totalCleared, styleCfg = getEffectiveStyleConfig(b)) {
+  const { holes, maxH, bump, mobility, deadPenalty, entropy } = analyzeBoardFeatures(b, true);
+  const w = styleCfg.terminalWeights;
+
+  return (
+    totalCleared * totalCleared * w.linesFactor +
+    mobility * w.mobility -
+    holes * w.holes -
+    maxH * w.maxHeight -
+    bump * w.bump -
+    entropy * w.entropy -
+    deadPenalty * w.deadPenalty
+  );
+}
+
+function clamp01(v) {
+  return Math.max(0, Math.min(1, v));
+}
+
+function boardHealthPercent(b) {
+  const f = analyzeBoardFeatures(b, true);
+  const holeRisk = clamp01(f.holes / 18);
+  const heightRisk = clamp01(f.maxH / ROWS);
+  const bumpRisk = clamp01(f.bump / 22);
+  const deadRisk = clamp01(f.deadPenalty / 220);
+  const mobilityScoreNorm = clamp01(f.mobility / Math.max(1, PIECE_VARIANTS.length));
+  const risk = 0.32 * holeRisk + 0.22 * heightRisk + 0.16 * bumpRisk + 0.2 * deadRisk + 0.1 * (1 - mobilityScoreNorm);
+  return Math.round(clamp01(1 - risk) * 100);
+}
+
+function estimateGreedyFuture(boardState, depthLeft, styleCfg = getStyleConfig()) {
+  let simBoard = boardState.map((row) => [...row]);
+  let bonus = 0;
+
+  for (let depth = 0; depth < depthLeft; depth++) {
+    let bestStep = null;
+    let bestStepScore = -Infinity;
+    for (const piece of PIECE_VARIANTS) {
+      const moves = findAllMoves(simBoard, piece, styleCfg);
+      if (!moves.length) continue;
+      for (const move of moves) {
+        const stepScore = scoreTerminalBoard(move.board, move.cleared, styleCfg);
+        if (stepScore > bestStepScore) {
+          bestStepScore = stepScore;
+          bestStep = move;
+        }
+      }
+    }
+    if (!bestStep) break;
+    simBoard = bestStep.board;
+    bonus += bestStep.cleared * styleCfg.rollout.lineBonus + bestStep.score * styleCfg.rollout.moveScoreFactor;
+  }
+  return bonus;
+}
+
+function findBestMove(b, piece, styleCfg = getEffectiveStyleConfig(b)) {
+  let best = null;
+  let bestScore = -Infinity;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (!canPlace(b, piece.cells, r, c)) continue;
+      const nb = applyPlace(b, piece.cells, r, c, piece.color);
+      const { board: cb, cleared } = clearLines(nb);
+      const s = scoreBoard(cb, cleared, styleCfg);
+      if (s > bestScore) {
+        bestScore = s;
+        best = { row: r, col: c, cleared, board: cb, score: s };
+      }
+    }
+  }
+  return best;
+}
+
+function findAllMoves(b, piece, styleCfg = getEffectiveStyleConfig(b)) {
+  const moves = [];
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (!canPlace(b, piece.cells, r, c)) continue;
+      const nb = applyPlace(b, piece.cells, r, c, piece.color);
+      const { board: cb, cleared } = clearLines(nb);
+      const s = scoreBoard(cb, cleared, styleCfg);
+      moves.push({ row: r, col: c, cleared, board: cb, score: s });
+    }
+  }
+  return moves;
+}
+
+function scoreBoardV1(b, cleared) {
+  const holes = countHoles(b);
+  const heights = colHeights(b);
+  const maxH = Math.max(...heights);
+  const bump = bumpiness(heights);
+  const linesScore = cleared * cleared * 150;
+  return linesScore - holes * 80 - maxH * 20 - bump * 12;
+}
+
+function scoreTerminalBoardV1(b, totalCleared) {
+  const holes = countHoles(b);
+  const heights = colHeights(b);
+  const maxH = Math.max(...heights);
+  const bump = bumpiness(heights);
+  const mobility = mobilityScore(b);
+  const deadPenalty = deadZonePenalty(b);
+  const entropy = boardEntropy(b);
+
+  return (
+    totalCleared * totalCleared * 200 +
+    mobility * 25 -
+    holes * 120 -
+    maxH * 30 -
+    bump * 18 -
+    entropy * 0.6 -
+    deadPenalty
+  );
+}
+
+function findAllMovesV1(b, piece) {
+  const moves = [];
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (!canPlace(b, piece.cells, r, c)) continue;
+      const nb = applyPlace(b, piece.cells, r, c, piece.color);
+      const { board: cb, cleared } = clearLines(nb);
+      const s = scoreBoardV1(cb, cleared);
+      moves.push({ row: r, col: c, cleared, board: cb, score: s });
+    }
+  }
+  return moves;
+}
+
+function findBestMoveV1(b, piece) {
+  let best = null;
+  let bestScore = -Infinity;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (!canPlace(b, piece.cells, r, c)) continue;
+      const nb = applyPlace(b, piece.cells, r, c, piece.color);
+      const { board: cb, cleared } = clearLines(nb);
+      const s = scoreBoardV1(cb, cleared);
+      if (s > bestScore) {
+        bestScore = s;
+        best = { row: r, col: c, cleared, board: cb, score: s };
+      }
+    }
+  }
+  return best;
+}
+
+function countFitPieces(boardState, leftPieces, styleCfg = getStyleConfig()) {
+  let fitCount = 0;
+  for (const { piece } of leftPieces) {
+    if (findBestMove(boardState, piece, styleCfg) !== null) fitCount++;
+  }
+  return fitCount;
+}
+
+function comboOpportunityScore(clearedLines) {
+  return clearedLines > 0 ? (140 + clearedLines * 55) : 0;
+}
+
+function leftPiecesKey(leftPieces) {
+  return leftPieces.map((v) => v.idx).sort((a, b) => a - b).join(',');
+}
+
+function isBetterCandidate(candidate, best, styleCfg) {
+  if (!best) return true;
+  if (styleCfg.preferPlacedCount) {
+    if (candidate.placedCount !== best.placedCount) return candidate.placedCount > best.placedCount;
+    return candidate.score > best.score;
+  }
+  if (candidate.score !== best.score) return candidate.score > best.score;
+  return candidate.placedCount > best.placedCount;
+}
+
+function isRiskGateRejected(move, nextLeft, styleCfg) {
+  const f = analyzeBoardFeatures(move.board, true);
+  const leftFitCount = countFitPieces(move.board, nextLeft, styleCfg);
+  const highDead = f.deadPenalty >= 170;
+  const tooManyHoles = f.holes >= 8;
+  const unstableTop = f.maxH >= 7 && f.bump >= 12;
+  const noLineSave = move.cleared === 0;
+  const leavesNoFollowUp = nextLeft.length > 0 && leftFitCount === 0;
+
+  if (styleCfg.preferPlacedCount) {
+    return leavesNoFollowUp || (highDead && noLineSave) || (tooManyHoles && unstableTop && noLineSave);
+  }
+  return leavesNoFollowUp || (highDead && tooManyHoles && noLineSave);
+}
+
+function bestBatchPlan(b, pieces) {
+  const styleCfg = getEffectiveStyleConfig(b);
+  const thinkingPreset = getThinkingPreset();
+  const remaining = pieces
+    .map((piece, idx) => (piece ? { piece, idx } : null))
+    .filter(Boolean);
+  if (!remaining.length) return null;
+
+  const comboWasActive = comboStreak > 0;
+  const currentBoardHealth = boardHealthPercent(b);
+  const escalate = currentBoardHealth < 48 || (styleCfg.preferPlacedCount && comboWasActive && !currentTurnClearedAny);
+  const baseMoveCandidates = Math.max(4, Math.round(styleCfg.moveCandidates * thinkingPreset.moveMul));
+  const baseBeamWidth = Math.max(6, Math.round(styleCfg.beamWidth * thinkingPreset.beamMul));
+  const baseRolloutDepth = Math.max(0, styleCfg.rolloutDepth + thinkingPreset.rolloutOffset);
+  const dynamicMoveCandidates = (escalate && !thinkingPreset.noEscalation)
+    ? Math.min(baseMoveCandidates + 8, 34)
+    : baseMoveCandidates;
+  const dynamicBeamWidth = (escalate && !thinkingPreset.noEscalation)
+    ? Math.min(baseBeamWidth + 12, 46)
+    : baseBeamWidth;
+  const dynamicRolloutDepth = (escalate && !thinkingPreset.noEscalation)
+    ? Math.min(baseRolloutDepth + 1, 4)
+    : baseRolloutDepth;
+  const cappedMoveCandidates = Math.max(3, thinkingPreset.maxMoves ? Math.min(dynamicMoveCandidates, thinkingPreset.maxMoves) : dynamicMoveCandidates);
+  const cappedBeamWidth = Math.max(4, thinkingPreset.maxBeam ? Math.min(dynamicBeamWidth, thinkingPreset.maxBeam) : dynamicBeamWidth);
+  const comboCfg = styleCfg.combo;
+  const transposition = new Map();
+  const startTime = performance.now();
+  const timeLimitMs = Math.max(5, thinkingPreset.timeBudgetMs || 80);
+  const deadline = startTime + timeLimitMs;
+
+  let frontier = [{
+    boardState: b.map((row) => [...row]),
+    occ: boardToBitboard(b),
+    left: remaining,
+    sequence: [],
+    totalCleared: 0,
+    clearedAny: currentTurnClearedAny,
+    placedCount: 0,
+    score: 0,
+  }];
+  let best = null;
+  let statesAnalyzed = 0;
+  let branchesKept = 0;
+  const rootCandidates = [];
+
+  while (frontier.length) {
+    if (performance.now() > deadline) break;
+    const nextFrontierByKey = new Map();
+
+    for (const state of frontier) {
+      if (performance.now() > deadline) break;
+      let moved = false;
+
+      for (let i = 0; i < state.left.length; i++) {
+        if (performance.now() > deadline) break;
+        const { piece, idx } = state.left[i];
+        const nextLeft = state.left.filter((_, k) => k !== i);
+        const pieceBit = PIECE_BIT_VARIANTS.find((p) => p.id === piece.id) || null;
+        const moves = [];
+        if (pieceBit) {
+          // Fast candidate generation on bitboard
+          for (let r = 0; r + pieceBit.maxR < ROWS; r++) {
+            for (let c = 0; c + pieceBit.maxC < COLS; c++) {
+              const shift = BigInt(r * COLS + c);
+              const pm = pieceBit.mask << shift;
+              if ((pm & state.occ) !== 0n) continue;
+              const placedOcc = state.occ | pm;
+              const { occ: clearedOcc, cleared } = clearLinesBit(placedOcc);
+              // Cheap pre-score: prioritize clears + avoid holes
+              const holes = countHolesBit(clearedOcc);
+              const heights = colHeightsBit(clearedOcc);
+              const maxH = Math.max(...heights);
+              const bump = bumpiness(heights);
+              const cheap = cleared * cleared * styleCfg.boardWeights.linesFactor - holes * styleCfg.boardWeights.holes - maxH * styleCfg.boardWeights.maxHeight - bump * styleCfg.boardWeights.bump;
+              moves.push({ row: r, col: c, cleared, occ: clearedOcc, cheap });
+            }
+          }
+          moves.sort((a, b2) => (b2.cleared - a.cleared) || (b2.cheap - a.cheap));
+          moves.splice(Math.min(moves.length, cappedMoveCandidates));
+        } else {
+          // Fallback (should be rare)
+          const fallback = findAllMoves(state.boardState, piece, styleCfg)
+            .sort((m1, m2) => (m2.score + m2.cleared * 70) - (m1.score + m1.cleared * 70))
+            .slice(0, cappedMoveCandidates);
+          for (const m of fallback) moves.push({ ...m, occ: boardToBitboard(m.board), cheap: m.score });
+        }
+        if (!moves.length) continue;
+        moved = true;
+
+        for (const move of moves) {
+          if (performance.now() > deadline) break;
+          statesAnalyzed++;
+          const moveBoard = pieceBit
+            ? null
+            : move.board;
+          const moveForUI = pieceBit
+            ? { row: move.row, col: move.col, cleared: move.cleared }
+            : move;
+          const nextSequence = [...state.sequence, { pieceIdx: idx, piece: clonePiece(piece), move: moveForUI }];
+          const nextPlaced = state.placedCount + 1;
+          const nextCleared = state.totalCleared + moveForUI.cleared;
+          const nextClearedAny = state.clearedAny || moveForUI.cleared > 0;
+
+          // Transposition key: occupancy + remaining piece idx set
+          const leftKey = leftPiecesKey(nextLeft);
+          const occKey = (pieceBit ? move.occ : boardToBitboard(moveBoard)).toString();
+          const ttKey = `${occKey}|${leftKey}|${nextCleared}`;
+          const prev = transposition.get(ttKey);
+          if (prev && prev >= nextPlaced) continue;
+          transposition.set(ttKey, nextPlaced);
+
+          const nextBoardState = moveBoard || state.boardState; // only needed for rollouts/fallback path
+          const nextOcc = pieceBit ? move.occ : boardToBitboard(moveBoard);
+
+          // Lightweight risk gate on bitboard (avoid obvious dead ends)
+          if (nextLeft.length > 0) {
+            let anyFit = false;
+            for (const { piece: lp } of nextLeft) {
+              const lpBit = PIECE_BIT_VARIANTS.find((p) => p.id === lp.id) || null;
+              if (!lpBit) { anyFit = true; break; }
+              outerFit:
+              for (let rr = 0; rr + lpBit.maxR < ROWS; rr++) {
+                for (let cc = 0; cc + lpBit.maxC < COLS; cc++) {
+                  const sh = BigInt(rr * COLS + cc);
+                  const pm2 = lpBit.mask << sh;
+                  if ((pm2 & nextOcc) === 0n) { anyFit = true; break outerFit; }
+                }
+              }
+              if (anyFit) break;
+            }
+            if (!anyFit) continue;
+          }
+
+          // Score using bitboard-derived features (fast) + style terminal weights
+          const holes = countHolesBit(nextOcc);
+          const heights = colHeightsBit(nextOcc);
+          const maxH = Math.max(...heights);
+          const bump = bumpiness(heights);
+          const mobilityApprox = 0; // expensive; keep for v2 terminal only via cached analyze when needed
+          const entropyApprox = 0;
+          const deadPenaltyApprox = 0;
+
+          const wT = styleCfg.terminalWeights;
+          let terminalBase = nextCleared * nextCleared * wT.linesFactor - holes * wT.holes - maxH * wT.maxHeight - bump * wT.bump;
+          terminalBase += mobilityApprox * wT.mobility - entropyApprox * wT.entropy - deadPenaltyApprox * wT.deadPenalty;
+
+          const futureBonus = (dynamicRolloutDepth > 0 && !pieceBit)
+            ? estimateGreedyFuture(nextBoardState, dynamicRolloutDepth, styleCfg)
+            : 0;
+          const leftFitCount = (pieceBit ? nextLeft.length : countFitPieces(nextBoardState, nextLeft, styleCfg));
+          const feasibilityBonus = leftFitCount * 220;
+          const terminalPenalty = nextLeft.length * styleCfg.missingPiecePenalty;
+          const comboKeepPressure = comboWasActive && !nextClearedAny ? comboCfg.preserveWeight : 0;
+          const comboChaseBonus = comboOpportunityScore(moveForUI.cleared) * comboCfg.chaseWeight / 100;
+          const comboDropPenalty = comboWasActive && nextLeft.length === 0 && !nextClearedAny ? comboCfg.dropPenalty : 0;
+          const stateScore = terminalBase + futureBonus + feasibilityBonus + comboChaseBonus - terminalPenalty - comboKeepPressure - comboDropPenalty;
+
+          const candidate = {
+            boardState: moveBoard || state.boardState,
+            occ: nextOcc,
+            left: nextLeft,
+            sequence: nextSequence,
+            totalCleared: nextCleared,
+            clearedAny: nextClearedAny,
+            placedCount: nextPlaced,
+            score: stateScore,
+          };
+          if (state.sequence.length === 0) {
+            rootCandidates.push({
+              score: stateScore,
+              leftFitCount,
+              nextLeftCount: nextLeft.length,
+              boardState: move.board,
+            });
+          }
+          const mergeKey = `${candidate.occ.toString()}|${leftPiecesKey(candidate.left)}`;
+          const current = nextFrontierByKey.get(mergeKey);
+          if (isBetterCandidate(candidate, current, styleCfg)) nextFrontierByKey.set(mergeKey, candidate);
+          if (isBetterCandidate(candidate, best, styleCfg)) best = candidate;
+        }
+      }
+
+      if (!moved) {
+        const deadEndScore = scoreTerminalBoard(state.boardState, state.totalCleared, styleCfg) - state.left.length * styleCfg.missingPiecePenalty;
+        const deadEndCandidate = { ...state, score: deadEndScore };
+        if (isBetterCandidate(deadEndCandidate, best, styleCfg)) {
+          best = { ...state, score: deadEndScore };
+        }
+      }
+    }
+
+    const nextFrontier = Array.from(nextFrontierByKey.values());
+    branchesKept += nextFrontier.length;
+    if (!nextFrontier.length) break;
+    nextFrontier.sort((a, b2) => {
+      if (styleCfg.preferPlacedCount) {
+        if (b2.placedCount !== a.placedCount) return b2.placedCount - a.placedCount;
+        return b2.score - a.score;
+      }
+      if (b2.score !== a.score) return b2.score - a.score;
+      return b2.placedCount - a.placedCount;
+    });
+    frontier = nextFrontier.slice(0, cappedBeamWidth);
+  }
+
+  rootCandidates.sort((a, b2) => b2.score - a.score);
+  const top = rootCandidates[0] || null;
+  const second = rootCandidates[1] || null;
+  const survivable = rootCandidates.filter((v) => v.leftFitCount >= v.nextLeftCount).length;
+  const survivableRatio = rootCandidates.length ? survivable / rootCandidates.length : 0;
+  const deadEndRiskPct = Math.round((1 - survivableRatio) * 100);
+  const scoreGap = top && second ? Math.max(0, top.score - second.score) : (top ? 1800 : 0);
+  const confidenceBase = clamp01(scoreGap / 2200);
+  const confidenceWithSurvival = clamp01(confidenceBase * 0.6 + survivableRatio * 0.4);
+  const boardHealthPct = top ? boardHealthPercent(top.boardState) : boardHealthPercent(b);
+  const comboIntent = comboWasActive
+    ? (top && top.leftFitCount >= top.nextLeftCount ? 'preserve-chain' : 'avoid-drop')
+    : (styleCfg.preferPlacedCount ? 'safe-setup' : 'start-chain');
+  lastPlanDiagnostics = {
+    deadEndRiskPct,
+    confidencePct: Math.round(confidenceWithSurvival * 100),
+    boardHealthPct,
+    statesAnalyzed,
+    branchesKept,
+    searchDepthMode: escalate ? 'escalated' : 'normal',
+    comboIntent,
+  };
+
+  return best && best.sequence.length
+    ? { placedCount: best.placedCount, score: best.score, sequence: best.sequence }
+    : null;
+}
+
+function bestBatchPlanV1(b, pieces) {
+  const remaining = pieces
+    .map((piece, idx) => (piece ? { piece, idx } : null))
+    .filter(Boolean);
+  if (!remaining.length) return null;
+
+  let best = {
+    placedCount: -1,
+    score: -Infinity,
+    sequence: [],
+  };
+
+  function dfs(boardState, left, sequence, totalCleared) {
+    if (!left.length) {
+      const finalScore = scoreTerminalBoardV1(boardState, totalCleared);
+      if (
+        sequence.length > best.placedCount ||
+        (sequence.length === best.placedCount && finalScore > best.score)
+      ) {
+        best = { placedCount: sequence.length, score: finalScore, sequence: [...sequence] };
+      }
+      return;
+    }
+
+    let moved = false;
+    for (let i = 0; i < left.length; i++) {
+      const { piece, idx } = left[i];
+      const moves = findAllMovesV1(boardState, piece)
+        .sort((m1, m2) => m2.score - m1.score)
+        .slice(0, 12);
+
+      if (!moves.length) continue;
+      moved = true;
+      const nextLeft = left.filter((_, k) => k !== i);
+
+      for (const move of moves) {
+        const optimistic = sequence.length + nextLeft.length >= best.placedCount;
+        if (!optimistic) continue;
+
+        dfs(
+          move.board,
+          nextLeft,
+          [...sequence, { pieceIdx: idx, piece: clonePiece(piece), move }],
+          totalCleared + move.cleared
+        );
+      }
+    }
+
+    if (!moved && sequence.length) {
+      const partialScore = scoreTerminalBoardV1(boardState, totalCleared) - left.length * 1500;
+      if (
+        sequence.length > best.placedCount ||
+        (sequence.length === best.placedCount && partialScore > best.score)
+      ) {
+        best = { placedCount: sequence.length, score: partialScore, sequence: [...sequence] };
+      }
+    }
+  }
+
+  dfs(b.map((row) => [...row]), remaining, [], 0);
+  return best.sequence.length ? best : null;
+}
+
+function hasAnyMove(b, pieces) {
+  if (currentAlgorithmVersion === 'v1') {
+    return pieces.some((piece) => piece && findBestMoveV1(b, piece) !== null);
+  }
+  const styleCfg = getStyleConfig();
+  return pieces.some((piece) => piece && findBestMove(b, piece, styleCfg) !== null);
+}
+
+function getBestImmediateStep() {
+  if (!hasAnyMove(board, currentPieces)) return null;
+  if (currentAlgorithmVersion === 'v1') {
+    const plan = bestBatchPlanV1(board, currentPieces);
+    if (!plan || !plan.sequence.length) return null;
+    return plan.sequence[0];
+  }
+  return getBestImmediateStepV2Worker();
+}
+
+function getBestImmediateStepV2Worker() {
+  if (!plannerWorker) return Promise.reject(new Error('Planner worker unavailable'));
+  const styleCfg = getEffectiveStyleConfig(board);
+  const thinkingPreset = getThinkingPreset();
+  const timeLimitMs = thinkingPreset.timeBudgetMs;
+  const occ = boardToBitboard(board).toString();
+  const pieces = currentPieces.map((p) => (p ? p.id : null));
+  const reqId = ++plannerReqId;
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finishResolve = (val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutId);
+      resolve(val);
+    };
+    const finishReject = (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutId);
+      reject(err);
+    };
+    const onMsg = (ev) => {
+      const data = ev.data;
+      if (!data || data.type !== 'planResult' || data.reqId !== reqId) return;
+      plannerWorker.removeEventListener('message', onMsg);
+      if (data.error) {
+        finishReject(new Error(data.error));
+        return;
+      }
+      if (data.diag) {
+        lastPlanDiagnostics = {
+          ...lastPlanDiagnostics,
+          deadEndRiskPct: data.diag.deadEndRiskPct ?? lastPlanDiagnostics.deadEndRiskPct,
+          confidencePct: data.diag.confidencePct ?? lastPlanDiagnostics.confidencePct,
+          boardHealthPct: data.diag.boardHealthPct ?? lastPlanDiagnostics.boardHealthPct,
+          statesAnalyzed: data.diag.statesAnalyzed ?? lastPlanDiagnostics.statesAnalyzed,
+          branchesKept: data.diag.branchesKept ?? lastPlanDiagnostics.branchesKept,
+          thinkTimeMs: data.diag.thinkTimeMs ?? lastPlanDiagnostics.thinkTimeMs,
+          searchDepthMode: data.diag.searchDepthMode ?? lastPlanDiagnostics.searchDepthMode,
+          comboIntent: data.diag.comboIntent ?? lastPlanDiagnostics.comboIntent,
+        };
+        updateUI();
+      }
+      if (!data.step) {
+        finishResolve(null);
+        return;
+      }
+      const piece = pieceById(data.step.pieceId);
+      finishResolve({
+        pieceIdx: data.step.pieceIdx,
+        piece,
+        move: { row: data.step.row, col: data.step.col, cleared: data.step.cleared || 0 },
+      });
+    };
+    const timeoutId = setTimeout(() => {
+      plannerWorker.removeEventListener('message', onMsg);
+      finishReject(new Error('Planner timeout'));
+    }, WORKER_PLAN_TIMEOUT_MS);
+    plannerWorker.addEventListener('message', onMsg);
+    plannerWorker.postMessage({
+      type: 'planV2',
+      reqId,
+      occ,
+      pieces,
+      leftIdxs: pieces.map((_, i) => i),
+      styleCfg,
+      thinkingPreset,
+      timeLimitMs,
+      comboStreak,
+      currentTurnClearedAny,
+    });
+  });
+}
+
+function placeChosenMove(step) {
+  pushHistory();
+  const { pieceIdx, piece, move } = step;
+  highlightMove = { cells: piece.cells, row: move.row, col: move.col, color: piece.color };
+  drawBoard();
+
+  setTimeout(() => {
+    // If planner returned only a (row,col,cleared) move, apply it now.
+    if (!move.board) {
+      const nb = applyPlace(board, piece.cells, move.row, move.col, piece.color);
+      const { board: cb, cleared } = clearLines(nb);
+      board = cb;
+      move.cleared = cleared;
+    } else {
+      board = move.board;
+    }
+    linesCleared += move.cleared;
+    if (move.cleared > 0) currentTurnClearedAny = true;
+    movesCount++;
+    piecesPlaced++;
+    statsLines = move.cleared;
+    statsHoles = countHoles(board);
+    const heights = colHeights(board);
+    statsHeight = Math.max(...heights);
+    statsBump = bumpiness(heights);
+    updateHeuristics();
+    log(`Placed ${piece.label} @ (${move.row},${move.col}) -> +${move.cleared} lines`);
+    currentPieces[pieceIdx] = null;
+    selectedPieceIds[pieceIdx] = null;
+    if (currentPieces.every((p) => p === null)) {
+      comboStreak = currentTurnClearedAny ? comboStreak + 1 : 0;
+      resetSelectionState();
+      log(`Batch finished. Combo streak: ${comboStreak}`, 'info');
+    } else {
+      updateSelectionStatus();
+    }
+    highlightMove = null;
+    drawBoard();
+    drawPieces();
+    updateUI();
+  }, STEP_DELAY_MS);
+}
+
+async function doStep() {
+  if (!hasAnySelectedPiece()) {
+    log('Select 3 pieces first.', 'info');
+    return;
+  }
+  if (aiThinking) return;
+  const step = getBestImmediateStep();
+  if (step && typeof step.then === 'function') {
+    setAiThinking(true);
+    try {
+      const resolved = await step;
+      setAiThinking(false);
+      if (!resolved) {
+        if (batchPlacing) stopBatchPlacing();
+        gameOver();
+        return;
+      }
+      placeChosenMove(resolved);
+      return;
+    } catch (e) {
+      setAiThinking(false);
+      // Do not keep batch mode active after planner failure/timeout.
+      if (batchPlacing) stopBatchPlacing();
+      log(`Planner error: ${e && e.message ? e.message : e}`, 'info');
+      return;
+    }
+  }
+  if (!step) {
+    gameOver();
+    return;
+  }
+  placeChosenMove(step);
+}
+
+function suggestMoveOnly() {
+  if (!hasAnySelectedPiece()) {
+    log('Select 3 pieces first.', 'info');
+    return;
+  }
+  if (aiThinking) return;
+  const step = getBestImmediateStep();
+  if (step && typeof step.then === 'function') {
+    setAiThinking(true);
+    step.then((resolved) => {
+      setAiThinking(false);
+      if (!resolved) {
+        log('No valid move to suggest.', 'info');
+        return;
+      }
+      const { piece, move } = resolved;
+      highlightMove = { cells: piece.cells, row: move.row, col: move.col, color: piece.color };
+      drawBoard();
+      log(`Suggestion: ${piece.label} at (${move.row},${move.col})`, 'info');
+    }).catch((e) => {
+      setAiThinking(false);
+      log(`Planner error: ${e && e.message ? e.message : e}`, 'info');
+    });
+    return;
+  }
+  if (!step) {
+    log('No valid move to suggest.', 'info');
+    return;
+  }
+  const { piece, move } = step;
+  highlightMove = { cells: piece.cells, row: move.row, col: move.col, color: piece.color };
+  drawBoard();
+  log(`Suggestion: ${piece.label} at (${move.row},${move.col})`, 'info');
+}
+
+function gameOver() {
+  stopBatchPlacing();
+  document.getElementById('final-score').textContent = `${movesCount} moves`;
+  document.getElementById('game-over').style.display = 'flex';
+  log('No valid moves. Game over.', 'info');
+}
+
+function cellX(c) { return GAP + c * (CELL + GAP); }
+function cellY(r) { return GAP + r * (CELL + GAP); }
+
+function drawPieceToCanvas(canvasEl, piece, size = 10, bg = 'transparent') {
+  const pctx = canvasEl.getContext('2d');
+  pctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+  if (bg !== 'transparent') {
+    pctx.fillStyle = bg;
+    pctx.fillRect(0, 0, canvasEl.width, canvasEl.height);
+  }
+  const rs = piece.cells.map((v) => v[0]);
+  const cs = piece.cells.map((v) => v[1]);
+  const maxR = Math.max(...rs);
+  const maxC = Math.max(...cs);
+  const step = size + 1;
+  const offX = Math.floor((canvasEl.width - (maxC + 1) * step) / 2);
+  const offY = Math.floor((canvasEl.height - (maxR + 1) * step) / 2);
+  for (const [r, c] of piece.cells) {
+    const x = offX + c * step;
+    const y = offY + r * step;
+    pctx.fillStyle = piece.color;
+    pctx.beginPath();
+    pctx.roundRect(x, y, size, size, 2);
+    pctx.fill();
+    pctx.fillStyle = 'rgba(255,255,255,0.22)';
+    pctx.beginPath();
+    pctx.roundRect(x + 1, y + 1, Math.max(1, size - 2), 2, 1);
+    pctx.fill();
+  }
+}
+
+function drawBoard() {
+  ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+  ctx.fillStyle = '#13131a';
+  ctx.beginPath();
+  ctx.roundRect(0, 0, CANVAS_SIZE, CANVAS_SIZE, 8);
+  ctx.fill();
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const x = cellX(c), y = cellY(r);
+      const val = board[r][c];
+      ctx.fillStyle = val || '#1a1a26';
+      ctx.beginPath();
+      ctx.roundRect(x, y, CELL, CELL, 4);
+      ctx.fill();
+      if (val) {
+        ctx.fillStyle = 'rgba(255,255,255,0.18)';
+        ctx.beginPath();
+        ctx.roundRect(x + 2, y + 2, CELL - 4, 4, 2);
+        ctx.fill();
+      }
+    }
+  }
+  if (highlightMove) {
+    const { cells, row, col, color } = highlightMove;
+    ctx.save();
+    ctx.globalAlpha = 0.72;
+    for (const [r, c] of cells) {
+      const x = cellX(col + c), y = cellY(row + r);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.roundRect(x, y, CELL, CELL, 4);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+function drawPieces() {
+  for (let i = 0; i < 3; i++) {
+    const pc = document.getElementById(`sp-${i}`);
+    if (!pc) continue;
+    const piece = currentPieces[i];
+    const pctx = pc.getContext('2d');
+    pctx.clearRect(0, 0, pc.width, pc.height);
+    if (!piece) continue;
+    drawPieceToCanvas(pc, piece, 12);
+  }
+}
+
+function updateUI() {
+  document.getElementById('moves-display').textContent = `${movesCount} moves made`;
+  document.getElementById('stat-lines').textContent = linesCleared;
+  document.getElementById('stat-pieces').textContent = piecesPlaced;
+  document.getElementById('ai-think-ms').textContent = lastPlanDiagnostics.thinkTimeMs === null ? '--' : `${lastPlanDiagnostics.thinkTimeMs}ms`;
+  document.getElementById('ai-dead-risk').textContent = lastPlanDiagnostics.deadEndRiskPct === null ? '--' : `${lastPlanDiagnostics.deadEndRiskPct}%`;
+  document.getElementById('ai-confidence').textContent = lastPlanDiagnostics.confidencePct === null ? '--' : `${lastPlanDiagnostics.confidencePct}%`;
+  document.getElementById('ai-board-health').textContent = lastPlanDiagnostics.boardHealthPct === null ? '--' : `${lastPlanDiagnostics.boardHealthPct}%`;
+  document.getElementById('ai-states').textContent = lastPlanDiagnostics.statesAnalyzed;
+  document.getElementById('ai-branches').textContent = lastPlanDiagnostics.branchesKept;
+  document.getElementById('ai-combo-intent').textContent = `${comboStreak} (${lastPlanDiagnostics.comboIntent || '--'})`;
+}
+
+function updateHeuristics() {
+  const set = (id, vid, val, max) => {
+    document.getElementById(id).style.width = `${Math.min(100, (val / max) * 100)}%`;
+    document.getElementById(vid).textContent = val;
+  };
+  set('h-lines', 'hv-lines', statsLines, 4);
+  set('h-holes', 'hv-holes', statsHoles, 20);
+  set('h-height', 'hv-height', statsHeight, 8);
+  set('h-bump', 'hv-bump', statsBump, 20);
+}
+
+function updatePlayStyleUI() {
+  const cfg = getStyleConfig();
+  const thinkingPreset = getThinkingPreset();
+  const help = document.getElementById('style-help');
+  const algoSelect = document.getElementById('ai-algorithm');
+  const select = document.getElementById('ai-style');
+  if (algoSelect) algoSelect.value = currentAlgorithmVersion;
+  if (select) select.value = currentPlayStyle;
+  const usingV1 = currentAlgorithmVersion === 'v1';
+  if (select) select.disabled = usingV1;
+  if (help) {
+    if (usingV1) {
+      help.textContent = 'Algorithm v1 is active: play style and thinking speed controls are disabled for this mode.';
+    } else {
+      help.textContent = `${cfg.description} Search preset: ${thinkingPreset.label} (${thinkingPreset.timeBudgetMs}ms cap).`;
+    }
+  }
+}
+
+function refreshBoardDerivedStats() {
+  statsHoles = countHoles(board);
+  const heights = colHeights(board);
+  statsHeight = Math.max(...heights);
+  statsBump = bumpiness(heights);
+  if (lastPlanDiagnostics) {
+    lastPlanDiagnostics.boardHealthPct = boardHealthPercent(board);
+    if (lastPlanDiagnostics.deadEndRiskPct === null) {
+      lastPlanDiagnostics.confidencePct = null;
+      lastPlanDiagnostics.statesAnalyzed = 0;
+      lastPlanDiagnostics.branchesKept = 0;
+      lastPlanDiagnostics.searchDepthMode = 'normal';
+      lastPlanDiagnostics.comboIntent = '--';
+    }
+  }
+}
+
+function log(msg, type = '') {
+  const box = document.getElementById('log-box');
+  const el = document.createElement('div');
+  el.className = `log-line ${type}`;
+  el.textContent = `> ${msg}`;
+  box.prepend(el);
+  while (box.children.length > 20) box.removeChild(box.lastChild);
+}
+
+function putPieceInSelection(pieceId) {
+  const firstEmpty = selectedPieceIds.findIndex((x) => x === null);
+  if (firstEmpty === -1) {
+    log('Already selected 3 pieces. Run AI or clear board to pick new set.', 'info');
+    return;
+  }
+  pushHistory();
+  const target = firstEmpty;
+  selectedPieceIds[target] = pieceId;
+  currentPieces[target] = pieceById(pieceId);
+  updateSelectionStatus();
+  drawPieces();
+  if (isSelectionComplete()) log('3 / 3 selected. You can run AI now.', 'info');
+  schedulePreview();
+}
+
+function unselectPiece(idx) {
+  if (selectedPieceIds[idx] === null) return;
+  pushHistory();
+  selectedPieceIds[idx] = null;
+  compactSelection();
+  highlightMove = null;
+  drawBoard();
+  updateSelectionStatus();
+  drawPieces();
+  schedulePreview();
+}
+
+function buildVisualPieceGallery() {
+  const wrap = document.getElementById('piece-editor');
+  wrap.innerHTML = '';
+  const grouped = new Map();
+  for (const piece of PIECE_VARIANTS) {
+    if (!grouped.has(piece.baseName)) grouped.set(piece.baseName, []);
+    grouped.get(piece.baseName).push(piece);
+  }
+  for (const [baseName, variants] of grouped.entries()) {
+    const group = document.createElement('div');
+    group.className = 'piece-group';
+    const title = document.createElement('div');
+    title.className = 'piece-group-title';
+    title.textContent = baseName;
+    const grid = document.createElement('div');
+    grid.className = 'piece-group-grid';
+    for (const piece of variants) {
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'piece-choice';
+      option.title = piece.label;
+      const c = document.createElement('canvas');
+      c.width = 94;
+      c.height = 58;
+      drawPieceToCanvas(c, piece, 12);
+      option.appendChild(c);
+      option.addEventListener('click', () => putPieceInSelection(piece.id));
+      grid.appendChild(option);
+    }
+    group.appendChild(title);
+    group.appendChild(grid);
+    wrap.appendChild(group);
+  }
+}
+
+function startLoop() {
+  clearInterval(animTimer);
+  animTimer = setInterval(() => {
+    if (!batchPlacing) {
+      clearInterval(animTimer);
+      refreshActionButtons();
+      return;
+    }
+    if (currentPieces.every((p) => p === null)) {
+      stopBatchPlacing();
+      return;
+    }
+    doStep();
+  }, BATCH_DELAY_MS);
+}
+
+document.getElementById('btn-step').addEventListener('click', () => {
+  if (batchPlacing) return;
+  if (!hasAnySelectedPiece()) {
+    log('Select at least 1 piece first.', 'info');
+    return;
+  }
+  if (aiThinking) return;
+  doStep();
+});
+
+document.getElementById('btn-suggest').addEventListener('click', () => {
+  if (batchPlacing) return;
+  if (aiThinking) return;
+  suggestMoveOnly();
+});
+
+document.getElementById('btn-undo').addEventListener('click', () => {
+  undoLastAction();
+});
+document.getElementById('btn-redo').addEventListener('click', () => {
+  redoLastAction();
+});
+
+document.getElementById('btn-run-batch').addEventListener('click', () => {
+  if (batchPlacing) {
+    stopBatchPlacing();
+    return;
+  }
+  if (!hasAnySelectedPiece()) {
+    log('Select at least 1 piece first.', 'info');
+    return;
+  }
+  startBatchPlacing();
+  startLoop();
+});
+
+document.getElementById('btn-reset').addEventListener('click', () => resetGame());
+document.getElementById('btn-close-popup').addEventListener('click', () => {
+  document.getElementById('game-over').style.display = 'none';
+});
+
+document.getElementById('btn-clear-board').addEventListener('click', () => {
+  pushHistory();
+  boardFeatureCache.clear();
+  boardAdvancedFeatureCache.clear();
+  board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+  linesCleared = 0;
+  movesCount = 0;
+  piecesPlaced = 0;
+  comboStreak = 0;
+  currentTurnClearedAny = false;
+  statsLines = 0;
+  statsHoles = 0;
+  statsHeight = 0;
+  statsBump = 0;
+  highlightMove = null;
+  lastPlanDiagnostics = {
+    deadEndRiskPct: null,
+    confidencePct: null,
+    boardHealthPct: boardHealthPercent(board),
+    statesAnalyzed: 0,
+    branchesKept: 0,
+    searchDepthMode: 'normal',
+    comboIntent: '--',
+  };
+  resetSelectionState();
+  refreshBoardDerivedStats();
+  updateUI();
+  updateHeuristics();
+  drawBoard();
+  log('Board, moves, and selected pieces reset.', 'info');
+});
+
+document.getElementById('ai-style').addEventListener('change', (ev) => {
+  const selected = ev.target.value;
+  if (!AI_STYLE_CONFIG[selected]) return;
+  currentPlayStyle = selected;
+  updatePlayStyleUI();
+  log(`AI play style: ${getStyleConfig().displayName}`, 'info');
+});
+
+document.getElementById('ai-algorithm').addEventListener('change', (ev) => {
+  const selected = ev.target.value;
+  if (selected !== 'v1' && selected !== 'v2') return;
+  currentAlgorithmVersion = selected;
+  updatePlayStyleUI();
+  log(`AI algorithm: ${selected.toUpperCase()}`, 'info');
+});
+
+// thinking speed selector removed
+
+canvas.addEventListener('contextmenu', (ev) => {
+  ev.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const x = ev.clientX - rect.left;
+  const y = ev.clientY - rect.top;
+  const c = Math.floor((x - GAP) / (CELL + GAP));
+  const r = Math.floor((y - GAP) / (CELL + GAP));
+  if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return;
+  const cx = cellX(c), cy = cellY(r);
+  if (x < cx || x > cx + CELL || y < cy || y > cy + CELL) return;
+  pushHistory();
+  board[r][c] = board[r][c] === null ? SANDBOX_COLOR : null;
+  highlightMove = null;
+  refreshBoardDerivedStats();
+  updateUI();
+  updateHeuristics();
+  drawBoard();
+  schedulePreview();
+  scheduleManualStatsRefresh();
+});
+
+generatePieceVariants();
+buildVisualPieceGallery();
+updatePlayStyleUI();
+for (let i = 0; i < 3; i++) {
+  document.getElementById(`remove-${i}`).addEventListener('click', () => unselectPiece(i));
+}
+
+function startPlannerWorker() {
+  const workerSrc = `
+    let PIECE_BITS = [];
+    const featureCache = new Map();
+    const ROWS = 8, COLS = 8;
+    const BIT_SIZE = 64;
+    const FULL_MASK_64 = (1n << 64n) - 1n;
+    const ROW_MASKS = Array.from({ length: ROWS }, (_, r) => {
+      let m = 0n;
+      for (let c = 0; c < COLS; c++) m |= 1n << BigInt(r * COLS + c);
+      return m;
+    });
+    const COL_MASKS = Array.from({ length: COLS }, (_, c) => {
+      let m = 0n;
+      for (let r = 0; r < ROWS; r++) m |= 1n << BigInt(r * COLS + c);
+      return m;
+    });
+
+    function bitGet(occ, r, c) { return ((occ >> BigInt(r * COLS + c)) & 1n) === 1n; }
+    function bitCountOnes(x) {
+      let v = x & FULL_MASK_64;
+      let count = 0;
+      while (v) { v &= (v - 1n); count++; }
+      return count;
+    }
+    function countHolesBit(occ) {
+      let holes = 0;
+      for (let c = 0; c < COLS; c++) {
+        let blocked = false;
+        for (let r = 0; r < ROWS; r++) {
+          if (bitGet(occ, r, c)) blocked = true;
+          else if (blocked) holes++;
+        }
+      }
+      return holes;
+    }
+    function colHeightsBit(occ) {
+      const heights = Array(COLS).fill(0);
+      for (let c = 0; c < COLS; c++) {
+        for (let r = 0; r < ROWS; r++) {
+          if (bitGet(occ, r, c)) { heights[c] = ROWS - r; break; }
+        }
+      }
+      return heights;
+    }
+    function bumpiness(heights) {
+      let total = 0;
+      for (let i = 0; i < heights.length - 1; i++) total += Math.abs(heights[i] - heights[i + 1]);
+      return total;
+    }
+    function clearLinesBit(occ) {
+      let fullRows = 0;
+      let fullCols = 0;
+      for (let r = 0; r < ROWS; r++) {
+        const m = ROW_MASKS[r];
+        if ((occ & m) === m) fullRows |= (1 << r);
+      }
+      for (let c = 0; c < COLS; c++) {
+        const m = COL_MASKS[c];
+        if ((occ & m) === m) fullCols |= (1 << c);
+      }
+      let cleared = 0;
+      let nocc = occ;
+      if (fullRows) for (let r = 0; r < ROWS; r++) if (fullRows & (1 << r)) { nocc &= ~ROW_MASKS[r]; cleared++; }
+      if (fullCols) for (let c = 0; c < COLS; c++) if (fullCols & (1 << c)) { nocc &= ~COL_MASKS[c]; cleared++; }
+      return { occ: nocc, cleared };
+    }
+    function deadZonePenaltyBit(occ) {
+      // Flood-fill empty regions; penalize tiny pockets (hard to use later).
+      const visited = Array(ROWS * COLS).fill(false);
+      function idx(r, c) { return r * COLS + c; }
+      function isEmpty(r, c) { return !bitGet(occ, r, c); }
+      let penalty = 0;
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const ii = idx(r, c);
+          if (visited[ii] || !isEmpty(r, c)) continue;
+          let size = 0;
+          const stack = [[r, c]];
+          visited[ii] = true;
+          while (stack.length) {
+            const [cr, cc] = stack.pop();
+            size++;
+            for (const [dr, dc] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+              const nr = cr + dr, nc = cc + dc;
+              if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
+              const jj = idx(nr, nc);
+              if (visited[jj] || !isEmpty(nr, nc)) continue;
+              visited[jj] = true;
+              stack.push([nr, nc]);
+            }
+          }
+          if (size <= 2) penalty += 120;
+          else if (size <= 4) penalty += 45;
+        }
+      }
+      return penalty;
+    }
+    function pieceFitsAny(occ, pb) {
+      for (let r = 0; r + pb.maxR < ROWS; r++) {
+        for (let c = 0; c + pb.maxC < COLS; c++) {
+          const sh = BigInt(r * COLS + c);
+          const pm = pb.mask << sh;
+          if ((pm & occ) === 0n) return true;
+        }
+      }
+      return false;
+    }
+    function countFitPieces(occ, left) {
+      let count = 0;
+      for (const lp of left) {
+        const lpb = PIECE_BITS.find((p) => p.id === lp.id);
+        if (!lpb) { count++; continue; }
+        if (pieceFitsAny(occ, lpb)) count++;
+      }
+      return count;
+    }
+    function mobilityScoreBit(occ) {
+      // How many distinct pieces (variants) can fit at least once?
+      let fits = 0;
+      for (const pb of PIECE_BITS) {
+        if (pieceFitsAny(occ, pb)) fits++;
+      }
+      return fits;
+    }
+    function canPlaceAllSelectedSequentially(occ, left, memo = new Map()) {
+      // True survivability check: can all remaining selected pieces be placed in some order?
+      if (!left.length) return true;
+      const key = occ.toString() + '|' + left.map((v) => v.id).sort().join(',');
+      if (memo.has(key)) return memo.get(key);
+
+      for (let i = 0; i < left.length; i++) {
+        const lp = left[i];
+        const pb = PIECE_BITS.find((p) => p.id === lp.id);
+        if (!pb) continue;
+        const rest = left.filter((_, k) => k !== i);
+        for (let r = 0; r + pb.maxR < ROWS; r++) {
+          for (let c = 0; c + pb.maxC < COLS; c++) {
+            const sh = BigInt(r * COLS + c);
+            const pm = pb.mask << sh;
+            if ((pm & occ) !== 0n) continue;
+            const placedOcc = occ | pm;
+            const { occ: clearedOcc } = clearLinesBit(placedOcc);
+            if (canPlaceAllSelectedSequentially(clearedOcc, rest, memo)) {
+              memo.set(key, true);
+              return true;
+            }
+          }
+        }
+      }
+      memo.set(key, false);
+      return false;
+    }
+    function getOccFeatures(occ) {
+      const key = occ.toString();
+      const cached = featureCache.get(key);
+      if (cached) return cached;
+      const holes = countHolesBit(occ);
+      const heights = colHeightsBit(occ);
+      const maxH = Math.max(...heights);
+      const bump = bumpiness(heights);
+      const mobility = mobilityScoreBit(occ);
+      const pocketPenalty = deadZonePenaltyBit(occ);
+      const holeRisk = clamp01(holes / 10);
+      const heightRisk = clamp01(maxH / 8);
+      const bumpRisk = clamp01(bump / 18);
+      const risk = 0.52 * holeRisk + 0.33 * heightRisk + 0.15 * bumpRisk;
+      const result = { holes, heights, maxH, bump, mobility, pocketPenalty, risk };
+      // Keep cache bounded to avoid memory growth in long sessions.
+      if (featureCache.size > 18000) featureCache.clear();
+      featureCache.set(key, result);
+      return result;
+    }
+
+    // Deterministic PRNG (so results are stable per request)
+    function mulberry32(a) {
+      return function() {
+        let t = a += 0x6D2B79F5;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function pickWeightedIndex(rand) {
+      let total = 0;
+      for (const p of PIECE_BITS) total += (p.weight || 1);
+      let r = rand() * total;
+      for (let i = 0; i < PIECE_BITS.length; i++) {
+        r -= (PIECE_BITS[i].weight || 1);
+        if (r <= 0) return i;
+      }
+      return PIECE_BITS.length - 1;
+    }
+    function pickRandomPieces(rand, n = 3) {
+      const out = [];
+      for (let i = 0; i < n; i++) {
+        const idx = pickWeightedIndex(rand);
+        out.push(PIECE_BITS[idx].id);
+      }
+      return out;
+    }
+
+    function bestImmediatePlacement(occ, pieceIds, styleCfg) {
+      // Returns best next occ by cheap score, or null if no moves.
+      let best = null;
+      for (let i = 0; i < pieceIds.length; i++) {
+        const id = pieceIds[i];
+        if (!id) continue;
+        const pb = PIECE_BITS.find((p) => p.id === id);
+        if (!pb) continue;
+        for (let r = 0; r + pb.maxR < ROWS; r++) {
+          for (let c = 0; c + pb.maxC < COLS; c++) {
+            const sh = BigInt(r * COLS + c);
+            const pm = pb.mask << sh;
+            if ((pm & occ) !== 0n) continue;
+            const placedOcc = occ | pm;
+            const { occ: clearedOcc, cleared } = clearLinesBit(placedOcc);
+            const holes = countHolesBit(clearedOcc);
+            const heights = colHeightsBit(clearedOcc);
+            const maxH = Math.max(...heights);
+            const bump = bumpiness(heights);
+            const w = styleCfg.boardWeights;
+            const s = cleared * cleared * w.linesFactor - holes * w.holes - maxH * w.maxHeight - bump * w.bump;
+            if (!best || s > best.score) {
+              best = { occ: clearedOcc, score: s, cleared, usedIndex: i };
+            }
+          }
+        }
+      }
+      return best;
+    }
+
+    function rolloutValue(occStart, remainingPieceIds, styleCfg, rand, depth) {
+      // Lightweight “future possibilities” rollout.
+      // depth counts turns (placements). When pieces run out, we sample a new set of 3.
+      let occ = occStart;
+      let pieces = remainingPieceIds.slice();
+      let value = 0;
+      for (let d = 0; d < depth; d++) {
+        const any = pieces.some(Boolean);
+        if (!any) pieces = pickRandomPieces(rand, 3);
+        const step = bestImmediatePlacement(occ, pieces, styleCfg);
+        if (!step) {
+          // Dead end in rollout is very bad for Guaranteed.
+          value -= 900;
+          break;
+        }
+        // Apply step
+        occ = step.occ;
+        pieces[step.usedIndex] = null;
+
+        // Reward clears and future flexibility
+        const f = getOccFeatures(occ);
+
+        value += step.cleared * 140;
+        value += f.mobility * 5;
+        value -= f.pocketPenalty * 0.9;
+        value -= f.risk * 240;
+      }
+      return value;
+    }
+    function leftPiecesKey(leftPieces) {
+      return leftPieces.map((v) => v.idx).sort((a, b) => a - b).join(',');
+    }
+    function comboOpportunityScore(clearedLines) {
+      return clearedLines > 0 ? (140 + clearedLines * 55) : 0;
+    }
+    function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+    function isBetterCandidate(candidate, best, styleCfg) {
+      if (!best) return true;
+      if (styleCfg.preferPlacedCount) {
+        if (candidate.placedCount !== best.placedCount) return candidate.placedCount > best.placedCount;
+        return candidate.score > best.score;
+      }
+      if (candidate.score !== best.score) return candidate.score > best.score;
+      return candidate.placedCount > best.placedCount;
+    }
+
+    self.onmessage = (ev) => {
+      const msg = ev.data;
+      if (!msg) return;
+      if (msg.type === 'init') {
+        PIECE_BITS = msg.pieceBits || [];
+        return;
+      }
+      if (msg.type !== 'planV2') return;
+      const { reqId, occ, pieces, styleCfg, thinkingPreset, timeLimitMs, comboStreak, currentTurnClearedAny } = msg;
+      try {
+        const start = performance.now();
+        const deadline = (timeLimitMs === Infinity) ? Infinity : (start + Math.max(5, timeLimitMs || 80));
+        const occ0 = BigInt(occ);
+        const remaining = pieces.map((id, idx) => (id ? { id, idx } : null)).filter(Boolean);
+        if (!remaining.length) {
+          self.postMessage({ type: 'planResult', reqId, step: null, diag: { statesAnalyzed: 0, branchesKept: 0 } });
+          return;
+        }
+
+        const comboWasActive = (comboStreak || 0) > 0;
+        const comboCfg = styleCfg.combo;
+        const transposition = new Map();
+
+        const baseMoveCandidates = Math.max(4, Math.round(styleCfg.moveCandidates * (thinkingPreset.moveMul || 1)));
+        const baseBeamWidth = Math.max(6, Math.round(styleCfg.beamWidth * (thinkingPreset.beamMul || 1)));
+        const dynamicMoveCandidates = baseMoveCandidates; // worker keeps it strict (no escalation)
+        const dynamicBeamWidth = baseBeamWidth;
+        const cappedMoveCandidates = Math.max(3, thinkingPreset.maxMoves ? Math.min(dynamicMoveCandidates, thinkingPreset.maxMoves) : dynamicMoveCandidates);
+        const cappedBeamWidth = Math.max(4, thinkingPreset.maxBeam ? Math.min(dynamicBeamWidth, thinkingPreset.maxBeam) : dynamicBeamWidth);
+
+        let frontier = [{
+          occ: occ0,
+          left: remaining,
+          sequence: [],
+          totalCleared: 0,
+          clearedAny: !!currentTurnClearedAny,
+          placedCount: 0,
+          score: 0,
+        }];
+
+        let best = null;
+        let statesAnalyzed = 0;
+        let branchesKept = 0;
+        const rootCandidates = [];
+        let depthIter = 0;
+
+        while (frontier.length) {
+          if (performance.now() > deadline) break;
+          const nextFrontierByKey = new Map();
+          depthIter++;
+
+          for (const state of frontier) {
+            if (performance.now() > deadline) break;
+            let moved = false;
+
+            for (let i = 0; i < state.left.length; i++) {
+              if (performance.now() > deadline) break;
+              const { id: pieceId, idx } = state.left[i];
+              const nextLeft = state.left.filter((_, k) => k !== i);
+              const pb = PIECE_BITS.find((p) => p.id === pieceId);
+              if (!pb) continue;
+
+              const moves = [];
+              for (let r = 0; r + pb.maxR < ROWS; r++) {
+                for (let c = 0; c + pb.maxC < COLS; c++) {
+                  const shift = BigInt(r * COLS + c);
+                  const pm = pb.mask << shift;
+                  if ((pm & state.occ) !== 0n) continue;
+                  const placedOcc = state.occ | pm;
+                  const { occ: clearedOcc, cleared } = clearLinesBit(placedOcc);
+                  const holes = countHolesBit(clearedOcc);
+                  const heights = colHeightsBit(clearedOcc);
+                  const maxH = Math.max(...heights);
+                  const bump = bumpiness(heights);
+                  const w = styleCfg.boardWeights;
+                  const cheap = cleared * cleared * w.linesFactor - holes * w.holes - maxH * w.maxHeight - bump * w.bump;
+                  moves.push({ row: r, col: c, cleared, occ: clearedOcc, cheap });
+                }
+              }
+              if (!moves.length) continue;
+              moved = true;
+              moves.sort((a, b2) => (b2.cleared - a.cleared) || (b2.cheap - a.cheap));
+              moves.length = Math.min(moves.length, cappedMoveCandidates);
+
+              for (const move of moves) {
+                if (performance.now() > deadline) break;
+                statesAnalyzed++;
+
+                // simple feasibility gate: next pieces must have at least one fit
+                if (nextLeft.length > 0) {
+                  let anyFit = false;
+                  for (const lp of nextLeft) {
+                    const lpb = PIECE_BITS.find((p) => p.id === lp.id);
+                    if (!lpb) { anyFit = true; break; }
+                    outer:
+                    for (let rr = 0; rr + lpb.maxR < ROWS; rr++) {
+                      for (let cc = 0; cc + lpb.maxC < COLS; cc++) {
+                        const sh = BigInt(rr * COLS + cc);
+                        const pm2 = lpb.mask << sh;
+                        if ((pm2 & move.occ) === 0n) { anyFit = true; break outer; }
+                      }
+                    }
+                    if (anyFit) break;
+                  }
+                  if (!anyFit) continue;
+                }
+
+                const nextPlaced = state.placedCount + 1;
+                const nextCleared = state.totalCleared + move.cleared;
+                const nextClearedAny = state.clearedAny || move.cleared > 0;
+
+                const leftKey = leftPiecesKey(nextLeft);
+                const ttKey = move.occ.toString() + '|' + leftKey + '|' + nextCleared;
+                const prev = transposition.get(ttKey);
+                if (prev && prev >= nextPlaced) continue;
+                transposition.set(ttKey, nextPlaced);
+
+                const feat = getOccFeatures(move.occ);
+                const holes = feat.holes;
+                const maxH = feat.maxH;
+                const bump = feat.bump;
+                const wT = styleCfg.terminalWeights;
+                let terminalBase = nextCleared * nextCleared * wT.linesFactor - holes * wT.holes - maxH * wT.maxHeight - bump * wT.bump;
+
+                const leftFitCount = nextLeft.length;
+                const feasibilityBonus = leftFitCount * 220;
+                const terminalPenalty = nextLeft.length * styleCfg.missingPiecePenalty;
+                const comboKeepPressure = comboWasActive && !nextClearedAny ? comboCfg.preserveWeight : 0;
+                // Style-aware combo logic:
+                // - Greedy: be more score/combo aggressive.
+                // - Guaranteed: only chase combos when the resulting board looks safe.
+                const risk = feat.risk;
+                const lowRisk = risk < 0.33;
+
+                const comboBase = comboOpportunityScore(move.cleared) * comboCfg.chaseWeight / 100;
+                const greedyAggression = styleCfg.preferPlacedCount ? 1 : 1.35;
+                const guaranteedGate = styleCfg.preferPlacedCount ? (lowRisk ? 1 : 0.12) : 1;
+                const comboChaseBonus = comboBase * greedyAggression * guaranteedGate;
+
+                // Extra aggression for greedy: reward starting/continuing clears even if it adds some risk.
+                const clearAggressionBonus = styleCfg.preferPlacedCount ? 0 : (move.cleared > 0 ? (45 + 22 * move.cleared) : 0);
+                const comboDropPenalty = comboWasActive && nextLeft.length === 0 && !nextClearedAny ? comboCfg.dropPenalty : 0;
+                // Mastermind Guaranteed: reward future flexibility and punish traps.
+                let mastermindBonus = 0;
+                if (styleCfg.preferPlacedCount) {
+                  const fitCount = countFitPieces(move.occ, nextLeft);
+                  const allFit = fitCount === nextLeft.length;
+                  const mobility = feat.mobility;
+                  const deadPocketPenalty = feat.pocketPenalty;
+                  // Strongly prefer states where all remaining selected pieces stay placeable.
+                  mastermindBonus += allFit ? 900 : (fitCount * 220 - 1200);
+                  // Encourage overall mobility (future unknown pieces).
+                  mastermindBonus += mobility * 6;
+                  // Avoid creating tiny pockets.
+                  mastermindBonus -= deadPocketPenalty;
+                  // If it’s risky and doesn’t clear, lean away hard.
+                  if (!lowRisk && move.cleared === 0) mastermindBonus -= 480;
+                  // Tiny lookahead: if 1 piece remains after this, require it to still fit (already in allFit).
+                }
+
+                // Rollout lookahead (Guaranteed only): simulate future placements + sampled future piece sets.
+                let rolloutBonus = 0;
+                if (styleCfg.preferPlacedCount) {
+                  // Adaptive rollout budget: open/easy boards should return quickly.
+                  const filled = bitCountOnes(move.occ);
+                  const empties = 64 - filled;
+                  const veryOpenBoard = filled <= 18;
+                  const denseBoard = empties < 24;
+                  const depth = veryOpenBoard ? 2 : (denseBoard ? 3 : 4);
+                  const samples = veryOpenBoard ? 2 : (denseBoard ? 3 : 5);
+                  let acc = 0;
+                  const seedBase = (reqId * 2654435761) >>> 0;
+                  for (let s = 0; s < samples; s++) {
+                    const rand = mulberry32((seedBase + s * 1013904223) >>> 0);
+                    const remainingIds = nextLeft.map((v) => v.id);
+                    acc += rolloutValue(move.occ, remainingIds, styleCfg, rand, depth);
+                  }
+                  rolloutBonus = acc / samples;
+                }
+
+                const stateScore = terminalBase + feasibilityBonus + comboChaseBonus + clearAggressionBonus + mastermindBonus + rolloutBonus - terminalPenalty - comboKeepPressure - comboDropPenalty;
+
+                const nextSequence = state.sequence.concat([{ pieceIdx: idx, pieceId, move }]);
+                const candidate = {
+                  occ: move.occ,
+                  left: nextLeft,
+                  sequence: nextSequence,
+                  totalCleared: nextCleared,
+                  clearedAny: nextClearedAny,
+                  placedCount: nextPlaced,
+                  score: stateScore,
+                };
+
+                if (state.sequence.length === 0) {
+                  const leftFitCount = countFitPieces(move.occ, nextLeft);
+                  const canPlaceAll = canPlaceAllSelectedSequentially(move.occ, nextLeft);
+                  rootCandidates.push({
+                    score: stateScore,
+                    leftFitCount,
+                    nextLeftCount: nextLeft.length,
+                    survivableAll: canPlaceAll,
+                    boardRisk: feat.risk,
+                    boardMobility: feat.mobility,
+                    occ: move.occ,
+                  });
+                }
+
+                const mergeKey = move.occ.toString() + '|' + leftKey;
+                const cur = nextFrontierByKey.get(mergeKey);
+                if (isBetterCandidate(candidate, cur, styleCfg)) nextFrontierByKey.set(mergeKey, candidate);
+                if (isBetterCandidate(candidate, best, styleCfg)) best = candidate;
+              }
+            }
+
+            if (!moved) {
+              // dead-end candidate
+              const deadEndCandidate = { ...state, score: state.score - state.left.length * styleCfg.missingPiecePenalty };
+              if (isBetterCandidate(deadEndCandidate, best, styleCfg)) best = deadEndCandidate;
+            }
+          }
+
+          const nextFrontier = Array.from(nextFrontierByKey.values());
+          branchesKept += nextFrontier.length;
+          if (!nextFrontier.length) break;
+          nextFrontier.sort((a, b2) => {
+            if (styleCfg.preferPlacedCount) {
+              if (b2.placedCount !== a.placedCount) return b2.placedCount - a.placedCount;
+              return b2.score - a.score;
+            }
+            if (b2.score !== a.score) return b2.score - a.score;
+            return b2.placedCount - a.placedCount;
+          });
+          frontier = nextFrontier.slice(0, cappedBeamWidth);
+
+          // Early-stop when confidence is already high to avoid hugging time cap on easy boards.
+          if (rootCandidates.length >= 20) {
+            rootCandidates.sort((a, b2) => b2.score - a.score);
+            const topNow = rootCandidates[0];
+            const secondNow = rootCandidates[1];
+            const gapNow = topNow && secondNow ? (topNow.score - secondNow.score) : 2000;
+            const survivableNow = rootCandidates.filter((v) => v.survivableAll).length;
+            const survivableRatioNow = rootCandidates.length ? (survivableNow / rootCandidates.length) : 0;
+            const elapsed = performance.now() - start;
+            const budget = (timeLimitMs === Infinity) ? 600 : Math.max(80, timeLimitMs);
+            const nearCertain = survivableRatioNow >= 0.92 && gapNow >= 1400;
+            const enoughSignal = depthIter >= 2 && rootCandidates.length >= 36;
+            if (nearCertain && enoughSignal && elapsed >= Math.min(180, budget * 0.45)) {
+              break;
+            }
+          }
+        }
+
+        // Diagnostics similar to main-thread version
+        rootCandidates.sort((a, b2) => b2.score - a.score);
+        const top = rootCandidates[0] || null;
+        const second = rootCandidates[1] || null;
+        const survivable = rootCandidates.filter((v) => v.survivableAll).length;
+        const survivableRatio = rootCandidates.length ? survivable / rootCandidates.length : 0;
+        // Blend hard sequential survivability with "trap risk" of top candidates.
+        // This avoids the metric being stuck at 0 on boards that are survivable short-term
+        // but strategically risky.
+        let deadEndRiskPct = null;
+        if (remaining.length >= 2 && rootCandidates.length) {
+          const topSlice = rootCandidates.slice(0, Math.min(8, rootCandidates.length));
+          const avgTopRisk = topSlice.reduce((acc, v) => acc + (v.boardRisk || 0), 0) / topSlice.length;
+          const lowMobilityRatio = topSlice.filter((v) => (v.boardMobility || 0) <= 5).length / topSlice.length;
+          const baseRisk = (1 - survivableRatio);
+          const blended = clamp01(baseRisk * 0.72 + avgTopRisk * 0.2 + lowMobilityRatio * 0.08);
+          deadEndRiskPct = Math.round(blended * 100);
+        }
+        const scoreGap = top && second ? Math.max(0, top.score - second.score) : (top ? 1800 : 0);
+        const confidenceBase = clamp01(scoreGap / 2200);
+        const confidenceWithSurvival = clamp01(confidenceBase * 0.6 + survivableRatio * 0.4);
+
+        // board health (bitboard)
+        const occForHealth = (best && best.occ) ? best.occ : occ0;
+        const holesH = countHolesBit(occForHealth);
+        const heightsH = colHeightsBit(occForHealth);
+        const maxHH = Math.max(...heightsH);
+        const bumpH = bumpiness(heightsH);
+        const deadH = deadZonePenaltyBit(occForHealth);
+        const mobH = mobilityScoreBit(occForHealth);
+        const holeRiskH = clamp01(holesH / 18);
+        const heightRiskH = clamp01(maxHH / 8);
+        const bumpRiskH = clamp01(bumpH / 22);
+        const deadRiskH = clamp01(deadH / 220);
+        const mobNormH = clamp01(mobH / Math.max(1, PIECE_BITS.length));
+        const riskH = 0.32 * holeRiskH + 0.22 * heightRiskH + 0.16 * bumpRiskH + 0.2 * deadRiskH + 0.1 * (1 - mobNormH);
+        const boardHealthPct = Math.round(clamp01(1 - riskH) * 100);
+        const comboIntent = comboWasActive
+          ? (top && top.survivableAll ? 'preserve-chain' : 'avoid-drop')
+          : (styleCfg.preferPlacedCount ? 'safe-setup' : 'start-chain');
+
+        const diag = {
+          deadEndRiskPct,
+          confidencePct: Math.round(confidenceWithSurvival * 100),
+          boardHealthPct,
+          statesAnalyzed,
+          branchesKept,
+          thinkTimeMs: Math.round(performance.now() - start),
+          searchDepthMode: 'worker',
+          comboIntent,
+        };
+
+        if (!best || !best.sequence.length) {
+          self.postMessage({ type: 'planResult', reqId, step: null, diag });
+          return;
+        }
+        const first = best.sequence[0];
+        self.postMessage({
+          type: 'planResult',
+          reqId,
+          step: {
+            pieceIdx: first.pieceIdx,
+            pieceId: first.pieceId,
+            row: first.move.row,
+            col: first.move.col,
+            cleared: first.move.cleared,
+          },
+          diag,
+        });
+      } catch (err) {
+        self.postMessage({ type: 'planResult', reqId, error: String(err && err.message ? err.message : err) });
+      }
+    };
+  `;
+  const blob = new Blob([workerSrc], { type: 'application/javascript' });
+  const url = URL.createObjectURL(blob);
+  plannerWorker = new Worker(url);
+  plannerWorker.addEventListener('error', () => {
+    setAiThinking(false);
+    setPreviewThinking(false);
+    stopBatchPlacing();
+    log('Planner worker crashed. Restarting…', 'info');
+    try { plannerWorker.terminate(); } catch (_) {}
+    plannerWorker = null;
+    setTimeout(() => startPlannerWorker(), 0);
+  });
+  plannerWorker.addEventListener('messageerror', () => {
+    setAiThinking(false);
+    setPreviewThinking(false);
+    stopBatchPlacing();
+    log('Planner worker message error.', 'info');
+  });
+  plannerWorker.postMessage({ type: 'init', pieceBits: PIECE_BIT_VARIANTS });
+}
+
+startPlannerWorker();
+resetGame();
+</script>
+</body>
+</html>
